@@ -10,7 +10,7 @@ mod splendor_engine {
     use pyo3::types::PyTuple;
 
     #[pymodule_export]
-    use crate::bot::{Bot, RankedMove};
+    use crate::bot::{Bot, Effect, RankedMove, effects};
     #[pymodule_export]
     use crate::game::Game;
     #[pymodule_export]

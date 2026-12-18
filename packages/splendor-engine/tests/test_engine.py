@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game
+from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game, effects
 
 
 def test_constants() -> None:
@@ -38,9 +38,28 @@ def test_invalid_input_raises_value_error() -> None:
         game.play("steal everything")
 
 
+def physical_game(table: list[list[int | None]]) -> Game:
+    newcomer = ([0] * 6, list[int](), list[tuple[int, int | None, bool]](), list[int]())
+    return Game.from_position([newcomer, newcomer], table, [0, 1, 2], 0, 0, seed=0)
+
+
+def test_impossible_position_names_the_problem() -> None:
+    with pytest.raises(ValueError, match="repeated_card"):
+        physical_game([[0, 0, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]])
+
+
+def test_effects_describe_a_move() -> None:
+    game = physical_game([[0, 1, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]])
+    game.record("take SS")
+    game.record("take DER")
+    (effect,) = effects(game, "take DSR")
+    assert (effect.kind, effect.card) == ("unlocks", 0)
+    with pytest.raises(ValueError, match="not legal"):
+        effects(game, "pass")
+
+
 def test_physical_game_is_recorded_with_revealed_cards() -> None:
-    table = [[0, 1, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]]
-    game = Game.from_setup(2, table, [0, 1, 2], seed=0)
+    game = physical_game([[0, 1, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]])
 
     game.record("reserve 1/0")
     assert game.phase == "reveal"

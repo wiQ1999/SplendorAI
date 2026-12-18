@@ -6,6 +6,14 @@ use rules::{CardId, GameError, Move, NobleId, Phase};
 
 use crate::types::{Player, widen};
 
+/// Tokens, owned cards, reserved cards as (tier, card, hidden) and nobles.
+type PlayerPosition = (
+    [u8; 6],
+    Vec<usize>,
+    Vec<(u8, Option<usize>, bool)>,
+    Vec<usize>,
+);
+
 #[pyclass(module = "splendor_engine")]
 pub struct Game {
     pub game: rules::Game,
@@ -22,21 +30,28 @@ impl Game {
     }
 
     #[staticmethod]
-    fn from_setup(
-        players: usize,
-        table: [[usize; 4]; 3],
+    fn from_position(
+        players: Vec<PlayerPosition>,
+        table: [[Option<usize>; 4]; 3],
         nobles: Vec<usize>,
+        current_player: usize,
+        round: u16,
         seed: u64,
     ) -> PyResult<Self> {
-        let mut cards = [[card_id(0)?; 4]; 3];
+        let players = players.into_iter().map(player_position);
+        let mut cards = [[None; 4]; 3];
         for (target, &index) in cards.iter_mut().flatten().zip(table.iter().flatten()) {
-            *target = card_id(index)?;
+            *target = index.map(card_id).transpose()?;
         }
-        let nobles = nobles
-            .into_iter()
-            .map(noble_id)
-            .collect::<PyResult<Vec<_>>>()?;
-        let game = rules::Game::from_setup(players, cards, &nobles).map_err(to_py_error)?;
+        let position = rules::Position {
+            players: players.collect::<PyResult<_>>()?,
+            table: cards,
+            nobles: noble_ids(nobles)?,
+            current_player,
+            round,
+        };
+        let game = rules::Game::from_position(position)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
         let rng = Pcg64::seed_from_u64(seed);
         Ok(Game { game, rng })
     }
@@ -137,6 +152,11 @@ impl Game {
         .map_err(to_py_error)
     }
 
+    fn possible_purchases(&self, index: usize) -> Vec<usize> {
+        let cards = self.game.possible_purchases(index);
+        cards.iter().map(CardId::index).collect()
+    }
+
     fn identify_reserved(&mut self, player: usize, index: usize, card: usize) -> PyResult<()> {
         let id = card_id(card)?;
         self.game
@@ -167,12 +187,30 @@ impl Game {
     }
 }
 
-fn parse(text: &str) -> PyResult<Move> {
+fn player_position(player: PlayerPosition) -> PyResult<rules::PlayerPosition> {
+    let (tokens, cards, reserved, nobles) = player;
+    let reserved = reserved.into_iter().map(|(tier, card, hidden)| {
+        let card = card.map(card_id).transpose()?;
+        Ok(rules::Reserved { tier, card, hidden })
+    });
+    Ok(rules::PlayerPosition {
+        tokens,
+        cards: cards.into_iter().map(card_id).collect::<PyResult<_>>()?,
+        reserved: reserved.collect::<PyResult<_>>()?,
+        nobles: noble_ids(nobles)?,
+    })
+}
+
+pub fn parse(text: &str) -> PyResult<Move> {
     text.parse().map_err(to_py_error)
 }
 
 fn card_id(index: usize) -> PyResult<CardId> {
     CardId::new(index).ok_or_else(|| PyValueError::new_err("card index out of range"))
+}
+
+fn noble_ids(indices: Vec<usize>) -> PyResult<Vec<NobleId>> {
+    indices.into_iter().map(noble_id).collect()
 }
 
 fn noble_id(index: usize) -> PyResult<NobleId> {

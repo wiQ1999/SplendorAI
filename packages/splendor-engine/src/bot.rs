@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use bots::{Budget, Greedy, Mcts, Random, Weights};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::game::Game;
+use crate::game::{Game, parse};
 
 #[pyclass(frozen, get_all, module = "splendor_engine")]
 pub struct RankedMove {
@@ -51,4 +52,64 @@ impl Bot {
             })
             .collect()
     }
+}
+
+/// One consequence of a move; only the fields that fit its kind are set.
+#[pyclass(frozen, get_all, module = "splendor_engine")]
+#[derive(Default)]
+pub struct Effect {
+    kind: &'static str,
+    amount: Option<u8>,
+    card: Option<usize>,
+    noble: Option<usize>,
+    seat: Option<usize>,
+}
+
+impl From<bots::Effect> for Effect {
+    fn from(effect: bots::Effect) -> Self {
+        let empty = Effect::default();
+        match effect {
+            bots::Effect::Finishes => Effect {
+                kind: "finishes",
+                ..empty
+            },
+            bots::Effect::Points(points) => Effect {
+                kind: "points",
+                amount: Some(points),
+                ..empty
+            },
+            bots::Effect::Noble(id) => Effect {
+                kind: "noble",
+                noble: Some(id.index()),
+                ..empty
+            },
+            bots::Effect::NobleProgress { noble, missing } => Effect {
+                kind: "noble_progress",
+                noble: Some(noble.index()),
+                amount: Some(missing),
+                ..empty
+            },
+            bots::Effect::Unlocks(id) => Effect {
+                kind: "unlocks",
+                card: Some(id.index()),
+                ..empty
+            },
+            bots::Effect::Denies { seat } => Effect {
+                kind: "denies",
+                seat: Some(seat),
+                ..empty
+            },
+        }
+    }
+}
+
+#[pyfunction]
+pub fn effects(game: &Game, r#move: &str) -> PyResult<Vec<Effect>> {
+    let mv = parse(r#move)?;
+    let view = game.game.view(game.game.current_player());
+    if !view.legal_moves().contains(&mv) {
+        return Err(PyValueError::new_err("move is not legal"));
+    }
+    let found = bots::effects(&view, mv);
+    Ok(found.into_iter().map(Effect::from).collect())
 }

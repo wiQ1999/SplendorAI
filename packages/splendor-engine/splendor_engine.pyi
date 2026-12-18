@@ -14,6 +14,14 @@ type _Phase = Literal[
     "action", "reveal", "return_tokens", "choose_noble", "finished", "stalemate"
 ]
 
+# Tokens, owned cards, reserved cards as (tier, card, hidden) and nobles.
+type _PlayerPosition = tuple[
+    list[int], list[int], list[tuple[int, int | None, bool]], list[int]
+]
+type _EffectKind = Literal[
+    "finishes", "points", "noble", "noble_progress", "unlocks", "denies"
+]
+
 CARDS: tuple[Card, ...]
 NOBLES: tuple[Noble, ...]
 MOVES: tuple[str, ...]
@@ -66,10 +74,19 @@ class Player:
 class Game:
     def __new__(cls, players: int, seed: int) -> Game: ...
     @staticmethod
-    def from_setup(
-        players: int, table: list[list[int]], nobles: list[int], seed: int
+    def from_position(
+        players: list[_PlayerPosition],
+        table: list[list[int | None]],
+        nobles: list[int],
+        current_player: int,
+        round: int,
+        seed: int,
     ) -> Game:
-        """Start from the cards (tiers 1 to 3) and nobles on a physical table."""
+        """Continue a physical game from the start of a turn.
+
+        `table` lists tiers 1 to 3 and `nobles` those that have not visited anyone.
+        An impossible position raises `ValueError` with the name of the problem.
+        """
     @property
     def bank(self) -> list[int]: ...
     @property
@@ -96,6 +113,8 @@ class Game:
     def possible_reveals(self) -> list[int]: ...
     def reveal(self, card: int | None) -> None:
         """Reveal the drawn card; `None` keeps a blind reservation unknown."""
+    def possible_purchases(self, index: int) -> list[int]:
+        """Cards that an unknown reserved card could be, if it is bought now."""
     def identify_reserved(self, player: int, index: int, card: int) -> None: ...
     def view(self, observer: int) -> Game:
         """The position without opponents' blind reservations."""
@@ -124,3 +143,22 @@ class Bot:
     def mcts(milliseconds: int, threads: int, seed: int) -> Bot: ...
     def rank(self, game: Game) -> list[RankedMove]:
         """Legal moves from best to worst; empty when nobody is to move."""
+
+@final
+class Effect:
+    """A fact about what a move changes. Only fields that fit the kind are set."""
+
+    @property
+    def kind(self) -> _EffectKind: ...
+    @property
+    def amount(self) -> int | None:
+        """Points gained, or cards still missing for a noble."""
+    @property
+    def card(self) -> int | None: ...
+    @property
+    def noble(self) -> int | None: ...
+    @property
+    def seat(self) -> int | None: ...
+
+def effects(game: Game, move: str) -> list[Effect]:
+    """What a legal move of the current player changes."""
