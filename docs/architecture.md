@@ -6,19 +6,19 @@ This document covers only what exists in the repository.
 ## Structure
 
 ```
-crates/splendor-engine        Rust: rules, game state, legal moves
+crates/splendor-engine        rules, game state, legal moves
+        │
+crates/splendor-bots          random, greedy and MCTS bots, arena
         │
 packages/splendor-engine      Python bindings (PyO3, built with maturin)
-
-packages/splendor-core        legacy Python engine
         │
-packages/splendor-cli         legacy terminal app
+packages/splendor-server      FastAPI server, game sessions
+        │  HTTP + JSON
+web                           React app
 ```
 
-The Rust crate is the single source of truth for game logic. It does not depend on Python, so it can later be compiled to WebAssembly.
-The bindings only translate types; they contain no rules.
-
-The legacy packages are unrelated to the new engine and follow older, simplified rules. Do not extend them. They are removed once the web app replaces the terminal app.
+The Rust engine is the single source of truth for game logic. The crates do not depend on Python, so they can later be compiled to WebAssembly.
+The bindings only translate types. The server and the web app never decide what is legal; they use the move list from the engine.
 
 ## Engine concepts
 
@@ -29,6 +29,29 @@ The legacy packages are unrelated to the new engine and follow older, simplified
 - **Fixed move list.** `Move::all()` lists all 72 moves in a stable order, which serves as the output layout for models. Changing it invalidates trained models.
 - **Payments.** Generated purchases spend gems before gold. `buy_with_payment` records any other legal payment.
 
+## Bots
+
+- `Bot::rank` returns all legal moves from best to worst, with a win chance when the bot can estimate one.
+- **Greedy** scores the position after each of its moves using `Weights`, which can later be tuned by evolution.
+- **MCTS** guesses hidden and upcoming cards anew in every iteration, so its tree describes sequences of moves instead of exact positions. Each player maximizes their own reward. Threads build separate trees whose results are added up.
+- Compare bots with the arena. It rotates seats and reports 95% confidence margins.
+
+First results, 2026-12-18, MCTS with iterations per move:
+
+| Match | Result of the first bot |
+|---|---|
+| Greedy vs random, 400 games | 99.8% ± 0.5 |
+| MCTS 1000 vs greedy, 60 games | 95.0% ± 5.5 |
+| MCTS 4000 vs MCTS 500, 60 games | 76.7% ± 10.7 |
+| MCTS 2000 vs three greedy, 40 games | 77.5% ± 12.9 |
+
+## Server and web app
+
+- A session holds one game in memory; the 100 most recently used are kept.
+- The client asks for each bot move, which lets it control the pace.
+- Every request carries the version of the position it refers to. A stale one is rejected with 409, and the client reloads the position.
+- A blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.
+
 ## Workspaces
 
 - `Cargo.toml` defines the Rust workspace, `pyproject.toml` the `uv` workspace.
@@ -37,13 +60,13 @@ The legacy packages are unrelated to the new engine and follow older, simplified
 
 ## Performance
 
-Random playouts on a Ryzen 5 4600H, single thread, 2026-12-18:
+Random playouts on a Ryzen 5 4600H, single thread, 2026-12-18, median of 7 runs:
 
 | Engine | Moves per second |
 |---|---|
-| Rust | about 5,500,000 |
-| Rust, called from Python for each move | about 120,000 |
-| Legacy Python | about 16,000 |
+| Rust | about 4,600,000–5,000,000 |
+| Rust, called from Python for each move | about 100,000 |
+| Former Python engine | about 13,000 |
 
 Calling the engine move by move from Python loses most of the speed, so search and self-play loops belong in Rust.
 Measure with `cargo run --release --example playouts`.

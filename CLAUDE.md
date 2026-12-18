@@ -9,8 +9,10 @@ For general project info see README.md.
 | Path | Purpose |
 |---|---|
 | `crates/splendor-engine` | Rust rules engine — single source of truth for game logic |
-| `packages/splendor-engine` | Python bindings for the engine, no game logic |
-| `packages/splendor-core`, `packages/splendor-cli` | Legacy Python engine and terminal app; do not extend, removed once the web app exists |
+| `crates/splendor-bots` | Rust bots (random, greedy, MCTS) and the arena for comparing them |
+| `packages/splendor-engine` | Python bindings for the engine and bots, no game logic |
+| `packages/splendor-server` | FastAPI server: game sessions, bot turns, serves the web app |
+| `web` | React + TypeScript app |
 
 ## Essential commands
 
@@ -25,6 +27,11 @@ uv run ruff format .                       # format files
 uv run pyright .\packages\<directory>      # type checking
 uv add --package <package-name> <dep>      # add a Python dependency
 cargo run --release --example playouts     # engine benchmark
+cargo run --release --example arena -- 100 mcts:1000 greedy   # compare bots
+npm --prefix web install                   # install web dependencies
+npm --prefix web run build                 # build the web app served by the server
+npm --prefix web test                      # web tests; also: run lint
+uv run splendor                            # start the app, add --lan for other devices
 ```
 
 ## Key constraints
@@ -32,7 +39,9 @@ cargo run --release --example playouts     # engine benchmark
 - Verify every change to game logic against `docs/game-rules.md`; update the document first if the rules change.
 - The order of `Move::all()` is the model output layout — changing it invalidates trained models.
 - `packages/splendor-engine/splendor_engine.pyi` is written by hand; update it with the bindings.
-- Bots receive `Game::view`, never the full state.
+- Bots receive `Game::view`, never the full state. The server sends clients only what the person at the screen may see.
+- Every visible text belongs in `web/src/text.ts`.
+- Types in `web/src/api.ts` mirror `splendor_server/schemas.py`; change both together.
 - Never use `Any` in type annotations — pyright runs in strict mode.
 - Write readable code; comment only what the code cannot express.
 - Never commit `.onnx` files directly — use Git LFS.

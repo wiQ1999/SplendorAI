@@ -50,7 +50,7 @@ Each item can change without affecting the goals.
 - **Hidden information is explicit.** Blind reservations are known only to their owner. Bots receive a player's view, never the full state.
 - **Choices are steps.** Returning tokens and choosing a noble are separate decisions after the main action.
 - **Illegal actions are rejected**, including taking gold directly and acting after the game ends.
-- **The final round always ends the game**, even when its last player has no legal move. The legacy Python engine gets this wrong.
+- **The final round always ends the game**, even when its last player has no legal move. The former Python engine got this wrong.
 
 ## AI experiments
 
