@@ -1,19 +1,23 @@
 # Game rules — Splendor
 
-Reference spec for implementing `splendor-core`. Source: official Splendor rulebook (Space Cowboys, 2014).
+Reference spec for the game engine. Verified on 2026-12-18 against two publisher rulebooks:
+
+- [10th anniversary edition, 2024](https://cdn.svc.asmodee.net/production-spacecowboys/uploads/2025/10/SCSPL01EN_SPLENDOR_RULES_LIGHT.pdf) — takes precedence, because it is newer and more precise
+- [Original edition, 2014](splendor-rulebook.pdf)
+
+Rules marked **(project rule)** are not covered by either rulebook.
 
 ## Components
 
-- **Tokens:** 7× each gem color (emerald, diamond, sapphire, onyx, ruby) + 5× gold joker
+- **Tokens:** 7× each gem color (diamond, sapphire, emerald, ruby, onyx) + 5× gold
 - **Cards:** 40 level-1, 30 level-2, 20 level-3 development cards
 - **Nobles:** 10 noble tiles (3 prestige points each)
 
 ## Setup
 
-- Shuffle each card deck separately; arrange in 3 face-down piles (level 1 at top, level 3 at bottom).
-- Reveal 4 cards from each level.
+- Shuffle each card deck separately and reveal 4 cards from each level.
 - Reveal `num_players + 1` noble tiles; remove the rest from the game.
-- Place tokens in 6 separate piles accessible to all players.
+- Place the tokens in 6 separate piles.
 
 | Players | Tokens per gem color | Noble tiles revealed |
 |---|---|---|
@@ -21,69 +25,80 @@ Reference spec for implementing `splendor-core`. Source: official Splendor ruleb
 | 3 | 5 | 4 |
 | 4 | 7 | 5 |
 
-Gold joker count is always 5, regardless of player count.
+There are always 5 gold tokens.
 
 ## Turn structure
 
 The youngest player goes first; play proceeds clockwise.
-Each player performs **exactly one** of the following four actions per turn.
+Each player performs **exactly one** of the four actions per turn. The turn then continues in this order:
 
-### Actions
+1. Replace the card taken from the table, if any.
+2. Return tokens above the limit of 10.
+3. Receive a noble, if one qualifies.
 
-**TAKE_THREE** — take 1 token each of 3 different gem colors (not gold).
-Each chosen color stack must be non-empty.
+### Take different gems
 
-**TAKE_TWO** — take 2 tokens of the same gem color.
-The chosen color stack must have ≥ 4 tokens *before* the action.
+Take 1 token each of 3 different gem colors. Gold can never be taken this way.
 
-**RESERVE** — take 1 development card; receive 1 gold joker (if available).
-- Card may be face-up from the table or drawn blind from the top of any deck.
-- Blind-drawn cards are not shown to other players.
-- A player may hold at most 3 reserved cards; reserved cards cannot be discarded.
-- If no gold jokers remain, the reservation still happens but no token is awarded.
+If fewer than 3 colors are available, take 2 tokens or even 1.
+This exception applies only when the supply is short: a player may not take fewer by choice.
+With 2 colors available, the player takes both. **(project rule)** The rulebook wording leaves this open; players commonly read it as taking as many as possible.
 
-**BUY** — purchase 1 face-up card from the table or 1 previously reserved card.
-- Cost = card cost − player's bonuses of matching colors.
-- Gold jokers cover any remaining shortfall (1 joker = 1 token of any color).
-- Spent tokens (including jokers) return to the supply.
-- When a card is taken from the table, immediately replace it with the top card of the same level deck (if the deck is empty, the slot stays empty).
+### Take two of the same gem
 
-## Tokens
+Take 2 tokens of the same gem color. The pile must hold at least 4 tokens *before* the action. Gold can never be taken this way.
 
-- A player may never hold more than **10 tokens** at end of turn (jokers included).
-- If the limit is exceeded, the player must return tokens of their choice until 10 remain.
-- All tokens held by a player must be visible to all players at all times.
+### Reserve a card
 
-## Bonuses
+Take 1 card into hand and receive 1 gold token.
 
-Each purchased card provides a permanent bonus of its gem color.
-A bonus of color C counts as 1 token of color C when paying for future cards.
-Bonuses can reduce a card's cost to 0; a player may buy a card spending no tokens at all.
+- The card is either face-up on the table or the top card of any deck. A card drawn from a deck is not shown to other players.
+- If no gold remains, the card is still reserved, without a token.
+- A player holds at most 3 reserved cards. With 3 in hand, this action is unavailable.
+- Reserved cards cannot be discarded; the only way to get rid of one is to buy it.
+- Unbought reserved cards carry no penalty at the end of the game.
+
+### Buy a card
+
+Buy 1 face-up card from the table or 1 of the player's own reserved cards.
+
+- Each bonus reduces the cost by 1 gem of its color. The cost can fall to 0, but never below.
+- Gold replaces any gem, **even if the player holds a gem of that color**.
+- Spent tokens, including gold, return to the supply.
+
+### Replacing cards
+
+A card taken from the table is replaced immediately with the top card of the same level. If that deck is empty, the slot stays empty.
+
+## Token limit
+
+A player may hold any number of tokens during the turn, but at most **10** at the end of it, gold included.
+The player chooses which excess tokens to return. Any token may be returned, including gold and tokens just taken.
+Exactly the excess is returned, never more.
 
 ## Nobles
 
-Checked automatically at the **end of each turn**, after the action.
-A player receives a noble visit if their bonuses (not tokens) meet the noble's requirements.
+Checked at the **end of each turn**. A noble visits a player whose bonuses (not tokens) meet its requirement.
 
-- A player cannot refuse a noble visit.
-- Receiving a noble is not an action and does not cost a turn.
-- If multiple nobles qualify, the player chooses one.
-- At most **one noble per turn**.
-- Each noble tile is worth **3 prestige points**.
+- The visit is not an action and cannot be refused.
+- At most **one noble per turn**. If several qualify, the player chooses one; the others may come on later turns.
 
 ## End of game
 
-Triggered when any player reaches **≥ 15 prestige points**.
-Complete the current round so every player has taken the same number of turns.
+Triggered when a player has **15 or more prestige points** at the end of their turn.
+Play continues until all players have had the same number of turns.
 
-**Winner:** player with the most prestige points after the final round.
-**Tiebreaker:** fewest development cards purchased wins.
+1. Most prestige points wins.
+2. On a tie, the tied player with the fewest purchased development cards wins.
+3. If still tied, the tied players share the victory.
 
-### No legal moves
+## No available action (project rule)
 
-If a player has **no legal actions** available at the start of their turn, that turn is skipped automatically — the game advances to the next player without any action being taken.
+- A player who cannot perform any of the four actions passes. Passing is never allowed otherwise.
+- If every player passes in a row, the game ends in a **stalemate** and all players share the result equally.
+- If the end of the game was already triggered, passing does not prevent it: the round completes and the normal scoring applies.
 
-If **all players** consecutively have no legal moves (a full pass through all players without any action), the game ends immediately in a **stalemate**:
-- The `phase` transitions to `STALEMATE` (distinct from `FINISHED`).
-- `returns()` gives every player an equal share: `1 / num_players`.
-- This is an implementation-specific rule; the official Splendor rulebook does not address stalemate.
+## Implementation notes
+
+- Rewards: the winner receives 1; players sharing a victory or a stalemate split it equally.
+- Every legal payment can be recorded, but the generated moves for bots always spend gems before gold. Deliberately spending gold instead of an owned gem is possible but not explored by AI.
