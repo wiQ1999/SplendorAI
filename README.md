@@ -7,7 +7,7 @@ An experimental project around the board game [Splendor](https://www.spacecowboy
 - read the state of a physical game from photos,
 - extract strategies that people can use.
 
-**Current state:** you can play in the browser, on a computer or phone, with 2–4 people and bots in any mix. There are three bots: random, greedy and Monte Carlo tree search. Learning bots, hints for physical games and photo reading are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
+**Current state:** you can play in the browser, on a computer or phone, with 2–4 people and bots in any mix. You can also record a game played on a real table and get move suggestions. There are three bots: random, greedy and Monte Carlo tree search. Learning bots and photo reading are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
 
 ## Requirements
 
@@ -35,6 +35,17 @@ uv run splendor --lan    # also reachable from phones in the home network
 
 With `--lan`, anyone in the same network can open the app, so use it only in a network you trust.
 Games are kept in memory and disappear when the server stops.
+
+### Physical games
+
+Choose *Follow a physical game*, enter the nobles and cards on the table, and mark which player you are. Then record every move as it happens:
+
+- when a card is replaced, the app asks which one was revealed,
+- cards that opponents draw unseen stay unknown until they buy them,
+- *Undo* takes back any entry, and *Correct* lets you fix the whole position,
+- *Suggest moves* shows the three best moves on your turn.
+
+### Python
 
 The engine can also be used from Python:
 

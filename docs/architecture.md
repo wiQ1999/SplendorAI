@@ -27,6 +27,7 @@ The bindings only translate types. The server and the web app never decide what 
 - **Decks have no order.** The state stores which cards are unseen, not their sequence, so nothing about future cards can leak to a bot.
 - **Hidden information.** `view(player)` removes opponents' blind reservations. `determinize` fills unknown cards with random possible ones, which search algorithms need.
 - **Fixed move list.** `Move::all()` lists all 72 moves in a stable order, which serves as the output layout for models. Changing it invalidates trained models.
+- **Positions.** `Game::from_position` continues a game from what is visible on a table. The bank and deck sizes are derived, and impossible positions are rejected with a named reason.
 - **Payments.** Generated purchases spend gems before gold. `buy_with_payment` records any other legal payment.
 
 ## Bots
@@ -34,6 +35,7 @@ The bindings only translate types. The server and the web app never decide what 
 - `Bot::rank` returns all legal moves from best to worst, with a win chance when the bot can estimate one.
 - **Greedy** scores the position after each of its moves using `Weights`, which can later be tuned by evolution.
 - **MCTS** guesses hidden and upcoming cards anew in every iteration, so its tree describes sequences of moves instead of exact positions. Each player maximizes their own reward. Threads build separate trees whose results are added up.
+- **Effects** are facts about what a move changes, such as points or a card that becomes affordable. They are computed from the rules, not from a bot's reasoning, so they work with every bot.
 - Compare bots with the arena. It rotates seats and reports 95% confidence margins.
 
 First results, 2026-12-18, MCTS with iterations per move:
@@ -48,15 +50,24 @@ First results, 2026-12-18, MCTS with iterations per move:
 ## Server and web app
 
 - A session holds one game in memory; the 100 most recently used are kept.
+- `VirtualGame` is played by people and bots. `PhysicalGame` records a real table: revealed cards are entered by hand, opponents' blind reservations stay unknown until bought, and every change can be undone.
 - The client asks for each bot move, which lets it control the pace.
 - Every request carries the version of the position it refers to. A stale one is rejected with 409, and the client reloads the position.
-- A blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.
+- Hints come from a 2-second MCTS search and are given only to the person at the screen, on their turn.
+- The board always fits the window: rows of cards take the space that is left, and cards scale their contents with container units. Only the opened history extends below.
+- Elements marked with `data-spot` are the start and end points of the animations of moves.
+- In virtual games, a blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.
 
 ## Workspaces
 
 - `Cargo.toml` defines the Rust workspace, `pyproject.toml` the `uv` workspace.
 - Each Python package has its own `pyproject.toml` and declares workspace dependencies in its own `[tool.uv.sources]`. All share one virtual environment.
 - `uv sync --all-packages` compiles the engine, and recompiles it when Rust sources change.
+
+## Limitations of physical games
+
+- Purchases are recorded with gems spent before gold. If a player pays differently, use *Correct*.
+- Games are lost when the server stops.
 
 ## Performance
 
