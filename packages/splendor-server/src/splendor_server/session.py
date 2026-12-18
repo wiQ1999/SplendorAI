@@ -1,19 +1,24 @@
 import os
 import secrets
+from abc import ABC, abstractmethod
 from threading import Lock
 
-from splendor_engine import Bot, Game
+from splendor_engine import Bot, Game, effects
 
 from splendor_server.schemas import (
     GameState,
+    Hint,
+    Hints,
     LogEntry,
+    MoveEffect,
     PlayerState,
     ReservedCard,
     Seat,
-    SeatKind,
 )
 
-MCTS_MILLISECONDS = 1500
+HINT_COUNT = 3
+HINT_MILLISECONDS = 2000
+SEARCH_THREADS = max(1, (os.cpu_count() or 2) // 2)
 NOBODY = 4
 
 
@@ -22,61 +27,82 @@ class StaleVersionError(Exception):
 
 
 class WrongTurnError(Exception):
-    """A bot was asked to play for a human, or the other way round."""
+    """The request does not fit the player or the phase of the game."""
 
 
-class GameSession:
-    def __init__(self, seats: list[Seat]) -> None:
+class GameSession(ABC):
+    """A game with its history. Subclasses decide who may do what."""
+
+    def __init__(self, seats: list[Seat], game: Game) -> None:
         self.id = secrets.token_urlsafe(8)
         self._seats = seats
-        self._game = Game(len(seats), secrets.randbits(64))
-        self._bots = [_create_bot(seat.kind) for seat in seats]
+        self._game = game
         self._log: list[LogEntry] = []
+        self._version = 0
         self._lock = Lock()
+        self._adviser = Bot.mcts(
+            HINT_MILLISECONDS, SEARCH_THREADS, secrets.randbits(64)
+        )
 
     def state(self) -> GameState:
         with self._lock:
             return self._state()
 
-    def play_human(self, move: str, version: int) -> GameState:
+    def hints(self, version: int) -> Hints:
+        """The best moves of the person at the screen."""
         with self._lock:
             self._check_version(version)
-            if self._game.is_over or self._current_bot() is not None:
+            if self._game.is_over or self._viewer() != self._game.current_player:
                 raise WrongTurnError
-            self._play(move)
-            return self._state()
+            ranked = self._adviser.rank(self._game)[:HINT_COUNT]
+            hints = [
+                Hint(
+                    move=entry.move,
+                    card=self._card_named_in(entry.move),
+                    win_chance=entry.win_chance,
+                    effects=[
+                        MoveEffect(
+                            kind=effect.kind,
+                            amount=effect.amount,
+                            card=effect.card,
+                            noble=effect.noble,
+                            seat=effect.seat,
+                        )
+                        for effect in effects(self._game, entry.move)
+                    ],
+                )
+                for entry in ranked
+            ]
+            return Hints(version=version, hints=hints)
 
-    def play_bot(self, version: int) -> GameState:
-        with self._lock:
-            self._check_version(version)
-            bot = self._current_bot()
-            if self._game.is_over or bot is None:
-                raise WrongTurnError
-            self._play(bot.rank(self._game)[0].move)
-            return self._state()
+    @abstractmethod
+    def _viewer(self) -> int | None:
+        """Seat whose blind reservations may be shown."""
+
+    @abstractmethod
+    def _legal_moves(self) -> list[str]:
+        """Moves that a person may make now."""
 
     def _check_version(self, version: int) -> None:
-        if version != len(self._log):
+        if version != self._version:
             raise StaleVersionError
 
-    def _current_bot(self) -> Bot | None:
-        return self._bots[self._game.current_player]
-
-    def _play(self, move: str) -> None:
-        if move not in self._game.legal_moves():
-            raise ValueError("move is not legal in the current position")
+    def _log_move(self, move: str, card: int | None) -> None:
+        """Must be called before the move is played."""
         seat = self._game.current_player
-        card = self._card_taken_by(move)
-        game_round = self._game.round
-        nobles_before = self._game.players[seat].nobles
-        self._game.play(move)
-        nobles = self._game.players[seat].nobles
-        noble = nobles[-1] if len(nobles) > len(nobles_before) else None
-        entry = LogEntry(round=game_round, seat=seat, move=move, card=card, noble=noble)
+        entry = LogEntry(
+            round=self._game.round, seat=seat, move=move, card=card, noble=None
+        )
         self._log.append(entry)
 
-    def _card_taken_by(self, move: str) -> int | None:
-        """The card named by a move, unless opponents cannot see it."""
+    def _log_new_noble(self, nobles_before: int) -> None:
+        entry = self._log[-1]
+        nobles = self._game.players[entry.seat].nobles
+        if len(nobles) > nobles_before:
+            self._log[-1] = entry.model_copy(update={"noble": nobles[-1]})
+
+    def _card_named_in(self, move: str) -> int | None:
+        """The card named by a legal move, unless opponents cannot see it."""
         match move.replace("/", " ").split():
             case ["buy", "hand", index]:
                 player = self._game.players[self._game.current_player]
@@ -85,13 +111,6 @@ class GameSession:
                 return self._game.table[int(tier) - 1][int(slot)]
             case _:
                 return None
-
-    def _viewer(self) -> int | None:
-        humans = [i for i, seat in enumerate(self._seats) if seat.kind == "human"]
-        if len(humans) == 1:
-            return humans[0]
-        current = self._game.current_player
-        return current if current in humans else None
 
     def _state(self) -> GameState:
         viewer = self._viewer()
@@ -105,7 +124,9 @@ class GameSession:
                 points=player.points,
                 cards=player.cards,
                 reserved=[
-                    ReservedCard(tier=reserved.tier, card=reserved.card)
+                    ReservedCard(
+                        tier=reserved.tier, card=reserved.card, hidden=reserved.hidden
+                    )
                     for reserved in player.reserved
                 ],
                 nobles=player.nobles,
@@ -114,7 +135,8 @@ class GameSession:
         ]
         return GameState(
             id=self.id,
-            version=len(self._log),
+            physical=False,
+            version=self._version,
             phase=view.phase,
             round=view.round,
             current_player=view.current_player,
@@ -125,21 +147,10 @@ class GameSession:
             deck_sizes=view.deck_sizes,
             nobles=view.nobles,
             players=players,
-            legal_moves=[] if self._current_bot() else self._game.legal_moves(),
+            legal_moves=self._legal_moves(),
             log=self._log,
             rewards=view.rewards(),
+            can_undo=False,
+            reveal_options=[],
+            purchase_options=[],
         )
-
-
-def _create_bot(kind: SeatKind) -> Bot | None:
-    seed = secrets.randbits(64)
-    match kind:
-        case "human":
-            return None
-        case "random":
-            return Bot.random(seed)
-        case "greedy":
-            return Bot.greedy(seed)
-        case "mcts":
-            threads = max(1, (os.cpu_count() or 2) // 2)
-            return Bot.mcts(MCTS_MILLISECONDS, threads, seed)

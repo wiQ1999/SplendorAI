@@ -11,6 +11,13 @@ type SeatName = Annotated[
 ]
 
 
+type TokenCount = Annotated[int, Field(ge=0, le=10)]
+type TableRow = Annotated[list[int | None], Field(min_length=4, max_length=4)]
+type EffectKind = Literal[
+    "finishes", "points", "noble", "noble_progress", "unlocks", "denies"
+]
+
+
 class Seat(BaseModel):
     name: SeatName
     kind: SeatKind
@@ -20,13 +27,20 @@ class NewGame(BaseModel):
     seats: Annotated[list[Seat], Field(min_length=2, max_length=4)]
 
 
-class BotTurn(BaseModel):
+class Request(BaseModel):
+    """Refers to one version of a position, so that outdated requests are noticed."""
+
     version: int
 
 
-class HumanMove(BaseModel):
-    version: int
+class MoveRequest(Request):
     move: str
+    card: int | None = None
+    """Identity of a reserved card that was unknown until it was bought."""
+
+
+class RevealRequest(Request):
+    card: int
 
 
 class CardInfo(BaseModel):
@@ -49,6 +63,36 @@ class Catalog(BaseModel):
 class ReservedCard(BaseModel):
     tier: int
     card: int | None
+    hidden: bool = False
+    """Drawn from a deck, so opponents have not seen it."""
+
+
+class PlayerPosition(BaseModel):
+    tokens: Annotated[list[TokenCount], Field(min_length=6, max_length=6)]
+    cards: list[int]
+    reserved: list[ReservedCard]
+    nobles: list[int]
+
+
+class Position(BaseModel):
+    """A physical table at the start of a turn."""
+
+    players: list[PlayerPosition]
+    table: Annotated[list[TableRow], Field(min_length=3, max_length=3)]
+    nobles: list[int]
+    current_player: Annotated[int, Field(ge=0)]
+    round: Annotated[int, Field(ge=0, lt=1000)]
+
+
+class NewTable(BaseModel):
+    names: Annotated[list[SeatName], Field(min_length=2, max_length=4)]
+    advised: Annotated[int, Field(ge=0)]
+    """Seat of the person who uses the app and receives hints."""
+    position: Position
+
+
+class PositionRequest(Request):
+    position: Position
 
 
 class PlayerState(BaseModel):
@@ -70,8 +114,30 @@ class LogEntry(BaseModel):
     noble: int | None
 
 
+class MoveEffect(BaseModel):
+    kind: EffectKind
+    amount: int | None
+    card: int | None
+    noble: int | None
+    seat: int | None
+
+
+class Hint(BaseModel):
+    move: str
+    card: int | None
+    win_chance: float | None
+    effects: list[MoveEffect]
+
+
+class Hints(BaseModel):
+    version: int
+    hints: list[Hint]
+
+
 class GameState(BaseModel):
     id: str
+    physical: bool
+    """Whether the game is played on a real table and only recorded here."""
     version: int
     phase: Phase
     round: int
@@ -88,3 +154,8 @@ class GameState(BaseModel):
     """Empty when a bot is to move."""
     log: list[LogEntry]
     rewards: list[float] | None
+    can_undo: bool
+    reveal_options: list[int]
+    """Cards that could be the one waiting to be revealed."""
+    purchase_options: list[list[int]]
+    """For each reserved card of the current player: what it could be, if unknown."""

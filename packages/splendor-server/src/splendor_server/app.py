@@ -1,21 +1,28 @@
 from collections import OrderedDict
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
+from fastapi import Request as HttpRequest
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from splendor_engine import CARDS, NOBLES
 
+from splendor_server.physical import PhysicalGame
 from splendor_server.schemas import (
-    BotTurn,
     CardInfo,
     Catalog,
     GameState,
-    HumanMove,
+    Hints,
+    MoveRequest,
     NewGame,
+    NewTable,
     NobleInfo,
+    PositionRequest,
+    Request,
+    RevealRequest,
 )
 from splendor_server.session import GameSession, StaleVersionError, WrongTurnError
+from splendor_server.virtual import VirtualGame
 
 MAX_GAMES = 100
 WEB_DIR = Path(__file__).parents[4] / "web" / "dist"
@@ -31,16 +38,34 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
         sessions.move_to_end(game_id)
         return sessions[game_id]
 
+    def find_virtual(game_id: str) -> VirtualGame:
+        session = find(game_id)
+        if not isinstance(session, VirtualGame):
+            raise WrongTurnError
+        return session
+
+    def find_physical(game_id: str) -> PhysicalGame:
+        session = find(game_id)
+        if not isinstance(session, PhysicalGame):
+            raise WrongTurnError
+        return session
+
+    def add(session: GameSession) -> GameState:
+        sessions[session.id] = session
+        if len(sessions) > MAX_GAMES:
+            sessions.popitem(last=False)
+        return session.state()
+
     def respond(status: int, detail: str) -> JSONResponse:
         return JSONResponse({"detail": detail}, status)
 
-    def on_stale_version(_: Request, __: Exception) -> JSONResponse:
+    def on_stale_version(_: HttpRequest, __: Exception) -> JSONResponse:
         return respond(409, "the position has changed")
 
-    def on_wrong_turn(_: Request, __: Exception) -> JSONResponse:
+    def on_wrong_turn(_: HttpRequest, __: Exception) -> JSONResponse:
         return respond(409, "it is not this player's turn")
 
-    def on_invalid_move(_: Request, error: Exception) -> JSONResponse:
+    def on_invalid_move(_: HttpRequest, error: Exception) -> JSONResponse:
         return respond(422, str(error))
 
     app.add_exception_handler(StaleVersionError, on_stale_version)
@@ -56,26 +81,45 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
         return Catalog(cards=cards, nobles=nobles)
 
     def create_game(new_game: NewGame) -> GameState:
-        session = GameSession(new_game.seats)
-        sessions[session.id] = session
-        if len(sessions) > MAX_GAMES:
-            sessions.popitem(last=False)
-        return session.state()
+        return add(VirtualGame(new_game.seats))
+
+    def create_table(new_table: NewTable) -> GameState:
+        return add(PhysicalGame(new_table))
 
     def get_game(game_id: str) -> GameState:
         return find(game_id).state()
 
-    def play_human(game_id: str, request: HumanMove) -> GameState:
-        return find(game_id).play_human(request.move, request.version)
+    def play(game_id: str, request: MoveRequest) -> GameState:
+        session = find(game_id)
+        if isinstance(session, PhysicalGame):
+            return session.play(request.move, request.card, request.version)
+        return find_virtual(game_id).play_human(request.move, request.version)
 
-    def play_bot(game_id: str, request: BotTurn) -> GameState:
-        return find(game_id).play_bot(request.version)
+    def play_bot(game_id: str, request: Request) -> GameState:
+        return find_virtual(game_id).play_bot(request.version)
+
+    def get_hints(game_id: str, request: Request) -> Hints:
+        return find(game_id).hints(request.version)
+
+    def reveal(game_id: str, request: RevealRequest) -> GameState:
+        return find_physical(game_id).reveal(request.card, request.version)
+
+    def undo(game_id: str, request: Request) -> GameState:
+        return find_physical(game_id).undo(request.version)
+
+    def correct(game_id: str, request: PositionRequest) -> GameState:
+        return find_physical(game_id).correct(request.position, request.version)
 
     app.get("/api/catalog")(get_catalog)
     app.post("/api/games", status_code=201)(create_game)
     app.get("/api/games/{game_id}")(get_game)
-    app.post("/api/games/{game_id}/moves")(play_human)
+    app.post("/api/games/{game_id}/moves")(play)
     app.post("/api/games/{game_id}/bot-moves")(play_bot)
+    app.post("/api/games/{game_id}/hints")(get_hints)
+    app.post("/api/tables", status_code=201)(create_table)
+    app.post("/api/games/{game_id}/reveal")(reveal)
+    app.post("/api/games/{game_id}/undo")(undo)
+    app.put("/api/games/{game_id}/position")(correct)
 
     if web_dir.is_dir():
         app.mount("/", StaticFiles(directory=web_dir, html=True))
