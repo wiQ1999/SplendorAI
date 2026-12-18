@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "splendor",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--frozen", "splendor"],
+      "port": 8000
+    }
+  ]
+}

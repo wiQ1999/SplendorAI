@@ -1,0 +1,30 @@
+import { GEMS, LETTERS } from './gems'
+
+/** Number of gems picked from each pile of the bank. */
+export type Picks = number[]
+
+export const NO_PICKS: Picks = GEMS.map(() => 0)
+
+export function takeMove(picks: Picks): string {
+  return 'take ' + picks.map((count, gem) => LETTERS[gem].repeat(count)).join('')
+}
+
+function picksOf(move: string): Picks {
+  const letters = move.slice('take '.length)
+  return GEMS.map((_, gem) => letters.split(LETTERS[gem]).length - 1)
+}
+
+function canLeadTo(picks: Picks, legalMoves: string[]): boolean {
+  return legalMoves
+    .filter((move) => move.startsWith('take '))
+    .some((move) => picksOf(move).every((count, gem) => picks[gem] <= count))
+}
+
+/** Picks after tapping a pile: one more gem, or a fresh start if that is impossible. */
+export function pickGem(picks: Picks, gem: number, legalMoves: string[]): Picks {
+  const more = picks.map((count, i) => (i === gem ? count + 1 : count))
+  if (canLeadTo(more, legalMoves)) return more
+  if (picks[gem] > 0) return picks.map((count, i) => (i === gem ? 0 : count))
+  const fresh = NO_PICKS.map((_, i) => (i === gem ? 1 : 0))
+  return canLeadTo(fresh, legalMoves) ? fresh : picks
+}
