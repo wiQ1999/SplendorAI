@@ -37,6 +37,7 @@ export interface Player extends Seat {
 }
 
 export interface LogEntry {
+  round: number
   seat: number
   move: string
   card: number | null

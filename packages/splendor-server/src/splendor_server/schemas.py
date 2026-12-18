@@ -63,6 +63,7 @@ class PlayerState(BaseModel):
 
 
 class LogEntry(BaseModel):
+    round: int
     seat: int
     move: str
     card: int | None

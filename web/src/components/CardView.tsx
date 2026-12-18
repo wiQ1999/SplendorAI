@@ -1,50 +1,74 @@
 import type { Card, Noble } from '../api'
 import { GEMS } from '../gems'
-import { describeCounts, text, tokenName } from '../text'
-import { Costs, TokenIcon } from './Token'
+import { describeCard, describeCounts, text } from '../text'
+import { Costs, GemIcon } from './Token'
+
+/** The face of a card without any behavior. */
+export function CardFace({ card }: { card: Card }) {
+  return (
+    <>
+      <span className="card-top">
+        <b className="points">{card.points || ''}</b>
+        <GemIcon token={card.bonus} />
+      </span>
+      <Costs counts={card.cost} />
+    </>
+  )
+}
 
 interface CardProps {
   card: Card
+  spot?: string
   selected?: boolean
   affordable?: boolean
   onSelect?: () => void
 }
 
-export function CardView({ card, selected, affordable, onSelect }: CardProps) {
-  const label = text.card(
-    tokenName(card.bonus),
-    text.points(card.points),
-    describeCounts(card.cost),
-  )
+export function CardView({ card, spot, selected, affordable, onSelect }: CardProps) {
   const classes = ['card', GEMS[card.bonus], affordable && 'affordable'].filter(Boolean).join(' ')
   return (
     <button
       className={classes}
-      aria-label={label}
+      data-spot={spot}
+      aria-label={describeCard(card)}
       aria-pressed={selected ?? false}
       disabled={!onSelect}
       onClick={onSelect}
     >
-      <span className="card-top">
-        <b className="points">{card.points || ''}</b>
-        <TokenIcon token={card.bonus} />
-      </span>
-      <Costs counts={card.cost} />
+      <CardFace card={card} />
     </button>
   )
 }
 
 interface NobleProps {
   noble: Noble
+  spot?: string
+  selected?: boolean
   onSelect?: () => void
 }
 
-export function NobleView({ noble, onSelect }: NobleProps) {
+export function NobleView({ noble, spot, selected, onSelect }: NobleProps) {
   const label = text.noble(text.points(noble.points), describeCounts(noble.requirement))
   return (
-    <button className="noble" aria-label={label} disabled={!onSelect} onClick={onSelect}>
+    <button
+      className="noble"
+      data-spot={spot}
+      aria-label={label}
+      aria-pressed={selected ?? false}
+      disabled={!onSelect}
+      onClick={onSelect}
+    >
       <b className="points">{noble.points}</b>
-      <Costs counts={noble.requirement} />
+      <span className="costs">
+        {noble.requirement.map(
+          (count, gem) =>
+            count > 0 && (
+              <b key={gem} className={`stack ${GEMS[gem]}`}>
+                {count}
+              </b>
+            ),
+        )}
+      </span>
     </button>
   )
 }

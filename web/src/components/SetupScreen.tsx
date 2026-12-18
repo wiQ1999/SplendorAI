@@ -15,9 +15,10 @@ const DEFAULT_SEATS: Seat[] = [
 interface Props {
   error: string | null
   onStart: (seats: Seat[]) => Promise<void>
+  onRules: () => void
 }
 
-export function SetupScreen({ error, onStart }: Props) {
+export function SetupScreen({ error, onStart, onRules }: Props) {
   const [count, setCount] = useState(2)
   const [seats, setSeats] = useState(DEFAULT_SEATS)
   const [starting, setStarting] = useState(false)
@@ -97,6 +98,9 @@ export function SetupScreen({ error, onStart }: Props) {
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={!ready || starting}>
           {text.start}
+        </button>
+        <button type="button" className="quiet" onClick={onRules}>
+          {text.howToPlay}
         </button>
       </form>
     </main>

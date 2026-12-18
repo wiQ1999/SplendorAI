@@ -1,4 +1,4 @@
-import type { Catalog, LogEntry, SeatKind } from './api'
+import type { Card, Catalog, GameState, LogEntry, SeatKind } from './api'
 import { GEMS, LETTERS } from './gems'
 
 /** Every visible text. To translate the app, provide another object of the type `Text`. */
@@ -26,50 +26,95 @@ const english = {
   start: 'Start game',
   newGame: 'New game',
   playAgain: 'Play again',
+  howToPlay: 'How to play',
+  back: 'Back',
 
   nobles: 'Nobles',
   cards: 'Cards',
   bank: 'Bank',
   round: (round: number) => `Round ${round}`,
-  history: 'Last moves',
+  history: 'History',
   noMoves: 'No moves yet.',
   points: (points: number) => (points === 1 ? '1 point' : `${points} points`),
   deck: (tier: number, size: number) => `Level ${tier} deck, ${size} cards left`,
   card: (bonus: string, points: string, cost: string) => `${bonus} card, ${points}, costs ${cost}`,
+  cardName: (bonus: string, points: string) =>
+    `${bonus[0].toUpperCase()}${bonus.slice(1)} card, ${points}`,
   noble: (points: string, requirement: string) => `Noble, ${points}, needs ${requirement}`,
   free: 'nothing',
   hiddenCard: (tier: number) => `Hidden level ${tier} card`,
   pile: (token: string, count: number) => `${token}, ${count} in the bank`,
-  holding: (token: string, bonuses: number, tokens: number) =>
-    `${token}: ${bonuses} bonuses, ${tokens} tokens`,
+  cardsOf: (gem: string, count: number) => `${gem} cards: ${count}`,
+  tokensOf: (token: string, count: number) => `${token} tokens: ${count}`,
+  ownedCards: 'Cards',
+  ownedTokens: 'Tokens',
+  nobleCount: (count: number) => (count === 1 ? '1 noble' : `${count} nobles`),
   returnToken: (token: string) => `Return ${token}`,
   hand: 'Reserved',
 
   thinking: (name: string) => `${name} is thinking…`,
   yourTurn: (name: string) => `${name}: pick gems or a card.`,
-  pickMore: 'Pick more gems, or tap a gem again to change.',
-  returnTokens: (count: number) =>
-    `Return ${count} ${count === 1 ? 'token' : 'tokens'}: tap them in your tray.`,
+  pickMore: 'Pick more gems, or tap one again to change.',
+  confirmTake: 'Take the marked gems?',
+  returnTokens: (name: string, count: number) =>
+    `${name}: tap ${count} of your tokens to return ${count === 1 ? 'it' : 'them'}.`,
   chooseNoble: 'Several nobles want to visit you. Tap one.',
   noAction: 'No move is possible.',
   take: 'Take',
   buy: 'Buy',
   reserve: 'Reserve',
-  reserveBlind: 'Reserve unseen card',
+  blindChoice: 'The top card of the deck, seen only by you.',
   pass: 'Pass',
   cancel: 'Cancel',
-  cannotBuy: 'Not enough tokens to buy this card.',
+  cannotBuy: 'Too expensive',
 
   wins: (name: string) => `${name} wins`,
   sharedWin: (names: string) => `Shared win: ${names}`,
   stalemate: 'Stalemate: nobody can move',
-  result: (points: string, cards: number) =>
-    `${points}, ${cards} ${cards === 1 ? 'card' : 'cards'}`,
+  winnerScore: (points: string) => `with ${points}`,
 
   loading: 'Loading…',
   gameNotFound: 'This game no longer exists.',
   connectionLost: 'No connection to the server.',
   retry: 'Try again',
+
+  rules: {
+    title: 'How to play Splendor',
+    goal: 'Collect gems, buy cards that make later cards cheaper, and gather the most prestige points.',
+    sections: [
+      {
+        title: 'Your turn: choose one action',
+        points: [
+          'Take 3 gems of different colors. If fewer colors are left in the bank, take one of each.',
+          'Take 2 gems of the same color, if at least 4 of them are in the bank.',
+          'Reserve a card from the table or the top card of a deck, and receive 1 gold. You can hold up to 3 reserved cards.',
+          'Buy a card from the table or from your reserved cards.',
+        ],
+      },
+      {
+        title: 'Buying cards',
+        points: [
+          'The numbers at the bottom of a card are its price. The color at the top is its bonus.',
+          'Every card you own lowers the price of later cards by 1 gem of its color, for good.',
+          'Gold replaces a gem of any color.',
+        ],
+      },
+      {
+        title: 'End of your turn',
+        points: [
+          'You may keep at most 10 tokens, gold included. Return the rest.',
+          'A noble visits you when you own the cards it asks for, and brings 3 points. Only one noble can come per turn.',
+        ],
+      },
+      {
+        title: 'End of the game',
+        points: [
+          'When someone reaches 15 points, the round is played to the end, so everyone has the same number of turns.',
+          'The most points win. If tied, the player with fewer cards wins.',
+        ],
+      },
+    ],
+  },
 
   log: {
     took: (tokens: string) => `took ${tokens}`,
@@ -121,9 +166,9 @@ function describeAction(
     case 'return':
       return text.log.returned(letters(target))
     case 'buy':
-      return text.log.bought(describeCard(card, target, catalog))
+      return text.log.bought(describeTaken(card, target, catalog))
     case 'reserve':
-      return text.log.reserved(describeCard(card, target, catalog))
+      return text.log.reserved(describeTaken(card, target, catalog))
     case 'pass':
       return text.log.passed
     default:
@@ -131,8 +176,23 @@ function describeAction(
   }
 }
 
-function describeCard(id: number | null, target: string, catalog: Catalog): string {
+function describeTaken(id: number | null, target: string, catalog: Catalog): string {
   if (id === null) return text.log.unseenCard(Number(target[0]))
   const { bonus, points } = catalog.cards[id]
   return text.log.card(tokenName(bonus), points > 0 ? text.points(points) : null)
+}
+
+export function describeCard({ bonus, points, cost }: Card, withCost = true): string {
+  const name = tokenName(bonus)
+  return withCost
+    ? text.card(name, text.points(points), describeCounts(cost))
+    : text.cardName(name, text.points(points))
+}
+
+export function describeResult(game: GameState): string {
+  if (game.phase === 'stalemate') return text.stalemate
+  const winners = game.players.filter((_, seat) => (game.rewards?.[seat] ?? 0) > 0)
+  const names = winners.map((player) => player.name).join(', ')
+  const headline = winners.length === 1 ? text.wins(names) : text.sharedWin(names)
+  return `${headline} ${text.winnerScore(text.points(winners[0].points))}`
 }

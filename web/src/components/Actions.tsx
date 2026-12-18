@@ -1,29 +1,25 @@
-import type { GameState } from '../api'
+import type { Catalog, GameState } from '../api'
 import { MAX_TOKENS } from '../gems'
-import { type Picks, takeMove } from '../moves'
-import { text } from '../text'
-import type { Target } from './Board'
+import { type Picks, type Target, takeMove } from '../moves'
+import { describeCard, describeResult, text } from '../text'
+import { Costs } from './Token'
 
 interface Props {
   game: GameState
+  catalog: Catalog
   picks: Picks
   target: Target | null
   active: boolean
   onMove: (move: string) => void
   onCancel: () => void
+  onPlayAgain: () => void
 }
 
 /** Tells the current player what to do and confirms the selected move. */
-export function Actions({ game, picks, target, active, onMove, onCancel }: Props) {
+export function Actions(props: Props) {
+  const { game, catalog, picks, target, active, onMove, onCancel, onPlayAgain } = props
   const current = game.players[game.current_player]
   const isLegal = (move: string) => game.legal_moves.includes(move)
-
-  if (current.kind !== 'human') return <p>{text.thinking(current.name)}</p>
-  if (game.phase === 'return_tokens') {
-    const held = current.tokens.reduce((sum, count) => sum + count, 0)
-    return <p>{text.returnTokens(held - MAX_TOKENS)}</p>
-  }
-  if (game.phase === 'choose_noble') return <p>{text.chooseNoble}</p>
 
   const confirm = (label: string, move: string) => (
     <button className="primary" disabled={!active || !isLegal(move)} onClick={() => onMove(move)}>
@@ -36,27 +32,60 @@ export function Actions({ game, picks, target, active, onMove, onCancel }: Props
     </button>
   )
 
-  if (isLegal('pass')) {
+  if (target !== null) {
+    const actionable = active && (target.seat === null || target.seat === game.current_player)
+    const fromDeck = target.card === null
+    const canBuy = isLegal(`buy ${target.place}`)
+    const card = target.card === null ? null : catalog.cards[target.card]
     return (
       <>
-        <p>{text.noAction}</p>
-        {confirm(text.pass, 'pass')}
+        <p className="selected">
+          {card ? describeCard(card, false) : text.blindChoice}
+          {card && <Costs counts={card.cost} />}
+        </p>
+        <div className="buttons">
+          {actionable && !fromDeck && (
+            <button
+              className="primary"
+              disabled={!canBuy}
+              onClick={() => onMove(`buy ${target.place}`)}
+            >
+              {canBuy ? text.buy : text.cannotBuy}
+            </button>
+          )}
+          {actionable && target.seat === null && confirm(text.reserve, `reserve ${target.place}`)}
+          {cancel}
+        </div>
       </>
     )
   }
 
-  if (target !== null) {
-    const fromDeck = target.endsWith('/deck')
-    const canBuy = isLegal(`buy ${target}`)
+  if (game.is_over) {
     return (
       <>
-        {!fromDeck && !canBuy && <p>{text.cannotBuy}</p>}
+        <p>
+          <b>{describeResult(game)}</b>
+        </p>
         <div className="buttons">
-          {canBuy && confirm(text.buy, `buy ${target}`)}
-          {!target.startsWith('hand/') &&
-            confirm(fromDeck ? text.reserveBlind : text.reserve, `reserve ${target}`)}
-          {cancel}
+          <button className="primary" onClick={onPlayAgain}>
+            {text.playAgain}
+          </button>
         </div>
+      </>
+    )
+  }
+  if (current.kind !== 'human') return <p>{text.thinking(current.name)}</p>
+  if (game.phase === 'return_tokens') {
+    const held = current.tokens.reduce((sum, count) => sum + count, 0)
+    return <p>{text.returnTokens(current.name, held - MAX_TOKENS)}</p>
+  }
+  if (game.phase === 'choose_noble') return <p>{text.chooseNoble}</p>
+
+  if (isLegal('pass')) {
+    return (
+      <>
+        <p>{text.noAction}</p>
+        <div className="buttons">{confirm(text.pass, 'pass')}</div>
       </>
     )
   }
@@ -65,7 +94,7 @@ export function Actions({ game, picks, target, active, onMove, onCancel }: Props
     const move = takeMove(picks)
     return (
       <>
-        {!isLegal(move) && <p>{text.pickMore}</p>}
+        <p>{isLegal(move) ? text.confirmTake : text.pickMore}</p>
         <div className="buttons">
           {confirm(text.take, move)}
           {cancel}

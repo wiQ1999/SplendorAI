@@ -67,11 +67,13 @@ class GameSession:
             raise ValueError("move is not legal in the current position")
         seat = self._game.current_player
         card = self._card_taken_by(move)
+        game_round = self._game.round
         nobles_before = self._game.players[seat].nobles
         self._game.play(move)
         nobles = self._game.players[seat].nobles
         noble = nobles[-1] if len(nobles) > len(nobles_before) else None
-        self._log.append(LogEntry(seat=seat, move=move, card=card, noble=noble))
+        entry = LogEntry(round=game_round, seat=seat, move=move, card=card, noble=noble)
+        self._log.append(entry)
 
     def _card_taken_by(self, move: str) -> int | None:
         """The card named by a move, unless opponents cannot see it."""

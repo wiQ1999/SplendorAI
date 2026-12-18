@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api, type Catalog, type GameState } from '../api'
-import { NO_PICKS, pickGem } from '../moves'
-import { describeMove, text } from '../text'
+import { type Flight, flightsBetween } from '../flights'
+import { isSameTarget, NO_PICKS, pickGem, type Target } from '../moves'
+import { text } from '../text'
 import { Actions } from './Actions'
 import { Bank } from './Bank'
-import { Board, type Target } from './Board'
+import { Board } from './Board'
+import { Flights } from './Flights'
+import { History } from './History'
 import { PlayerPanel } from './PlayerPanel'
-import { Results } from './Results'
 
-/** Pause before a bot moves, so that people can follow the game. */
-const BOT_DELAY = 700
-const HISTORY_LENGTH = 8
+/** Pause before a bot moves, long enough to see where the previous move went. */
+const BOT_DELAY = 1100
 
 interface Props {
   game: GameState
@@ -25,21 +26,25 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const [target, setTarget] = useState<Target | null>(null)
   const [busy, setBusy] = useState(false)
   const [offline, setOffline] = useState(false)
+  const [flights, setFlights] = useState<Flight[]>([])
 
   const humanTurn = !game.is_over && game.players[game.current_player].kind === 'human'
   const active = humanTurn && game.phase === 'action' && !busy
+  const legalMoves = busy ? [] : game.legal_moves
 
-  const clear = useCallback(() => {
+  const clear = () => {
     setPicks(NO_PICKS)
     setTarget(null)
-  }, [])
+  }
 
   const send = useCallback(
     async (request: () => Promise<GameState>) => {
       setBusy(true)
       setOffline(false)
       try {
-        onChange(await request())
+        const next = await request()
+        setFlights(flightsBetween(game, next))
+        onChange(next)
       } catch (reason) {
         if (reason instanceof ApiError && reason.status === 409) {
           // Another tab or device was faster: show the position it left.
@@ -49,9 +54,8 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
         }
       }
       setBusy(false)
-      clear()
     },
-    [game.id, onChange, clear],
+    [game, onChange],
   )
 
   useEffect(() => {
@@ -60,11 +64,14 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
     return () => clearTimeout(timer)
   }, [game, humanTurn, offline, send])
 
-  const play = (move: string) => void send(() => api.play(game, move))
+  const play = (move: string) => {
+    clear()
+    void send(() => api.play(game, move))
+  }
 
-  const toggleTarget = (place: Target) => {
+  const toggleTarget = (next: Target) => {
     setPicks(NO_PICKS)
-    setTarget(place === target ? null : place)
+    setTarget(isSameTarget(target, next) ? null : next)
   }
 
   const pick = (gem: number) => {
@@ -72,88 +79,74 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
     setPicks(pickGem(picks, gem, game.legal_moves))
   }
 
-  const panel = (seat: number) => (
-    <PlayerPanel
-      key={seat}
-      player={game.players[seat]}
-      catalog={catalog}
-      current={!game.is_over && seat === game.current_player}
-      own={seat === game.viewer}
-      legalMoves={busy ? [] : game.legal_moves}
-      active={active}
-      target={target}
-      onTarget={toggleTarget}
-      onMove={play}
-    />
-  )
-  const others = game.players.map((_, seat) => seat).filter((seat) => seat !== game.viewer)
-  const history = game.log.slice(-HISTORY_LENGTH).reverse()
-
   return (
     <main className="game">
-      <header className="bar">
-        <h1>{text.title}</h1>
-        <span>{text.round(game.round + 1)}</span>
-        <button className="quiet" onClick={onLeave}>
-          {text.newGame}
-        </button>
-      </header>
+      <div className={`stage seats-${game.players.length}`}>
+        <header className="bar">
+          <h1>{text.title}</h1>
+          <span>{text.round(game.round + 1)}</span>
+          <button className="quiet" onClick={onLeave}>
+            {text.newGame}
+          </button>
+        </header>
 
-      <div className="others">{others.map(panel)}</div>
+        <div className="players">
+          {game.players.map((player, seat) => {
+            const current = !game.is_over && seat === game.current_player
+            return (
+              <PlayerPanel
+                key={seat}
+                seat={seat}
+                player={player}
+                catalog={catalog}
+                current={current}
+                winner={(game.rewards?.[seat] ?? 0) > 0}
+                legalMoves={current ? legalMoves : []}
+                target={target}
+                onTarget={toggleTarget}
+                onMove={play}
+              />
+            )
+          })}
+        </div>
 
-      <Board
-        game={game}
-        catalog={catalog}
-        target={target}
-        active={active}
-        onTarget={toggleTarget}
-        onMove={play}
-      />
-
-      <div className="mine">
+        <Board
+          game={game}
+          catalog={catalog}
+          target={target}
+          active={active}
+          onTarget={toggleTarget}
+          onMove={play}
+        />
         <Bank counts={game.bank} picks={picks} active={active} onPick={pick} />
-        {game.viewer !== null && panel(game.viewer)}
-        {game.is_over ? (
-          <Results game={game} onPlayAgain={onPlayAgain} onLeave={onLeave} />
-        ) : (
-          <div className="actions" aria-live="polite">
-            {history.length > 0 && (
-              <p className="last-move">
-                <b>{game.players[history[0].seat].name}</b> {describeMove(history[0], catalog)}
-              </p>
-            )}
-            {offline ? (
-              <>
-                <p>{text.connectionLost}</p>
+
+        <div className="actions" aria-live="polite">
+          {offline ? (
+            <>
+              <p>{text.connectionLost}</p>
+              <div className="buttons">
                 <button className="primary" onClick={() => void send(() => api.game(game.id))}>
                   {text.retry}
                 </button>
-              </>
-            ) : (
-              <Actions
-                game={game}
-                picks={picks}
-                target={target}
-                active={active}
-                onMove={play}
-                onCancel={clear}
-              />
-            )}
-          </div>
-        )}
+              </div>
+            </>
+          ) : (
+            <Actions
+              game={game}
+              catalog={catalog}
+              picks={picks}
+              target={target}
+              active={active}
+              onMove={play}
+              onCancel={clear}
+              onPlayAgain={onPlayAgain}
+            />
+          )}
+        </div>
       </div>
 
-      <section className="history" aria-label={text.history}>
-        <h2>{text.history}</h2>
-        {history.length === 0 && <p>{text.noMoves}</p>}
-        <ol>
-          {history.map((entry, index) => (
-            <li key={game.log.length - index}>
-              <b>{game.players[entry.seat].name}</b> {describeMove(entry, catalog)}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <History game={game} catalog={catalog} />
+      <Flights key={game.version} flights={flights} catalog={catalog} />
     </main>
   )
 }

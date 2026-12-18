@@ -3,6 +3,19 @@ import { GEMS, LETTERS } from './gems'
 /** Number of gems picked from each pile of the bank. */
 export type Picks = number[]
 
+/** A card or deck chosen on the screen. */
+export interface Target {
+  /** Text after "buy" or "reserve" in a move, e.g. "1/0", "2/deck" or "hand/1". */
+  place: string
+  card: number | null
+  /** Owner of a reserved card; `null` for the table. */
+  seat: number | null
+}
+
+export function isSameTarget(a: Target | null, b: Target): boolean {
+  return a !== null && a.place === b.place && a.seat === b.seat
+}
+
 export const NO_PICKS: Picks = GEMS.map(() => 0)
 
 export function takeMove(picks: Picks): string {

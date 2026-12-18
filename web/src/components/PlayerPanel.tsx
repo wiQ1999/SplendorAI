@@ -1,37 +1,37 @@
 import type { Catalog, Player } from '../api'
-import { GOLD, LETTERS, TOKENS } from '../gems'
+import { GEMS, LETTERS, TOKENS } from '../gems'
+import { isSameTarget, type Target } from '../moves'
 import { text, tokenName } from '../text'
-import type { Target } from './Board'
 import { CardView } from './CardView'
-import { TokenCount } from './Token'
+import { CardStack, Chip } from './Token'
+
+const HAND_SIZE = 3
 
 interface Props {
+  seat: number
   player: Player
   catalog: Catalog
   current: boolean
-  /** The panel of the person at the screen. */
-  own: boolean
+  winner: boolean
+  /** Moves this player may make right now from the screen. */
   legalMoves: string[]
-  active: boolean
   target: Target | null
   onTarget: (target: Target) => void
   onMove: (move: string) => void
 }
 
+/** Identical for every player: owned cards above, tokens below, reserved cards beside. */
 export function PlayerPanel(props: Props) {
-  const { player, catalog, current, own, legalMoves, active, target, onTarget, onMove } = props
+  const { seat, player, catalog, current, winner, legalMoves, target, onTarget, onMove } = props
+  const classes = ['player', current && 'current', winner && 'winner'].filter(Boolean).join(' ')
 
   return (
-    <section
-      className={current ? 'player current' : 'player'}
-      aria-label={player.name}
-      aria-current={current}
-    >
-      <header>
+    <section className={classes} aria-label={player.name} aria-current={current}>
+      <header data-spot={`nobles-${seat}`}>
         <h2>{player.name}</h2>
         {player.nobles.length > 0 && (
-          <span className="noble-count">
-            {text.nobles} {player.nobles.length}
+          <span className="noble-count" title={text.nobles}>
+            {text.nobleCount(player.nobles.length)}
           </span>
         )}
         <b className="score" aria-label={text.points(player.points)}>
@@ -39,79 +39,82 @@ export function PlayerPanel(props: Props) {
         </b>
       </header>
 
-      <div className="tray">
-        {TOKENS.map((name, token) => {
-          const move = `return ${LETTERS[token]}`
-          const returnable = own && legalMoves.includes(move)
-          return (
-            <Holding
-              key={name}
-              token={token}
-              bonuses={token === GOLD ? null : player.bonuses[token]}
-              tokens={player.tokens[token]}
-              onReturn={returnable ? () => onMove(move) : undefined}
-            />
+      <div className="stats">
+        <span className="stats-label">{text.ownedCards}</span>
+        {GEMS.map((gem, index) => (
+          <span
+            key={gem}
+            className="stat"
+            role="img"
+            data-spot={`cards-${seat}-${index}`}
+            aria-label={text.cardsOf(tokenName(index), player.bonuses[index])}
+          >
+            <CardStack gem={index} count={player.bonuses[index]} />
+          </span>
+        ))}
+        <span className="stat" />
+
+        <span className="stats-label">{text.ownedTokens}</span>
+        {TOKENS.map((token, index) => {
+          const count = player.tokens[index]
+          const move = `return ${LETTERS[index]}`
+          const spot = `tokens-${seat}-${index}`
+          return legalMoves.includes(move) ? (
+            <button
+              key={token}
+              className="stat"
+              data-spot={spot}
+              aria-label={text.returnToken(tokenName(index))}
+              onClick={() => onMove(move)}
+            >
+              <Chip token={index} count={count} />
+            </button>
+          ) : (
+            <span
+              key={token}
+              className="stat"
+              role="img"
+              data-spot={spot}
+              aria-label={text.tokensOf(tokenName(index), count)}
+            >
+              <Chip token={index} count={count} />
+            </span>
           )
         })}
       </div>
 
-      {player.reserved.length > 0 && (
-        <div className="hand" role="group" aria-label={text.hand}>
-          {player.reserved.map((reserved, index) => {
-            const place = `hand/${index}`
-            if (reserved.card === null) {
-              return (
-                <span
-                  key={place}
-                  className="card hidden"
-                  role="img"
-                  aria-label={text.hiddenCard(reserved.tier)}
-                >
-                  {'•'.repeat(reserved.tier)}
-                </span>
-              )
-            }
+      <div className="hand" role="group" aria-label={text.hand}>
+        {Array.from({ length: HAND_SIZE }, (_, index) => {
+          const reserved = player.reserved[index]
+          const spot = `hand-${seat}-${index}`
+          if (!reserved) return <span key={index} className="card empty" data-spot={spot} />
+          const place = `hand/${index}`
+          if (reserved.card === null) {
             return (
-              <CardView
-                key={place}
-                card={catalog.cards[reserved.card]}
-                selected={own && target === place}
-                affordable={own && legalMoves.includes(`buy ${place}`)}
-                onSelect={own && active ? () => onTarget(place) : undefined}
-              />
+              <span
+                key={index}
+                className="card back"
+                role="img"
+                data-spot={spot}
+                aria-label={text.hiddenCard(reserved.tier)}
+              >
+                {'•'.repeat(reserved.tier)}
+              </span>
             )
-          })}
-        </div>
-      )}
+          }
+          const card: Target = { place, card: reserved.card, seat }
+          return (
+            <CardView
+              key={index}
+              card={catalog.cards[reserved.card]}
+              spot={spot}
+              selected={isSameTarget(target, card)}
+              affordable={legalMoves.includes(`buy ${place}`)}
+              onSelect={() => onTarget(card)}
+            />
+          )
+        })}
+      </div>
     </section>
-  )
-}
-
-interface HoldingProps {
-  token: number
-  bonuses: number | null
-  tokens: number
-  onReturn?: () => void
-}
-
-/** Permanent bonuses (square) and tokens of one color. */
-function Holding({ token, bonuses, tokens, onReturn }: HoldingProps) {
-  const name = tokenName(token)
-  const content = (
-    <>
-      {bonuses !== null && (
-        <span className={bonuses > 0 ? `bonus ${TOKENS[token]}` : 'bonus none'}>{bonuses}</span>
-      )}
-      <TokenCount token={token} count={tokens} />
-    </>
-  )
-  return onReturn ? (
-    <button className="holding" aria-label={text.returnToken(name)} onClick={onReturn}>
-      {content}
-    </button>
-  ) : (
-    <span className="holding" role="img" aria-label={text.holding(name, bonuses ?? 0, tokens)}>
-      {content}
-    </span>
   )
 }

@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api, type Catalog, type GameState, type Seat } from './api'
 import { GameScreen } from './components/GameScreen'
+import { RulesScreen } from './components/RulesScreen'
 import { SetupScreen } from './components/SetupScreen'
 import { text } from './text'
 
-/** The game id lives in the address, so a reload or another device opens the same game. */
-const gameIdFromAddress = () => location.hash.slice(1)
+const RULES = 'rules'
+
+/** The address names a screen or a game, so a reload or another device opens the same one. */
+const pageFromAddress = () => location.hash.slice(1)
 
 export function App() {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [game, setGame] = useState<GameState | null>(null)
-  const [gameId, setGameId] = useState(gameIdFromAddress)
+  const [page, setPage] = useState(pageFromAddress)
   const [error, setError] = useState<string | null>(null)
+
+  const gameId = page === RULES ? '' : page
 
   const load = useCallback(() => {
     const position = gameId ? api.game(gameId) : null
@@ -29,7 +34,7 @@ export function App() {
   }, [gameId])
 
   useEffect(() => {
-    const onHashChange = () => setGameId(gameIdFromAddress())
+    const onHashChange = () => setPage(pageFromAddress())
     addEventListener('hashchange', onHashChange)
     return () => removeEventListener('hashchange', onHashChange)
   }, [])
@@ -51,13 +56,18 @@ export function App() {
     try {
       const created = await api.createGame(seats)
       setGame(created)
-      setGameId(created.id)
+      setPage(created.id)
       location.hash = created.id
     } catch {
       setError(text.connectionLost)
     }
   }
 
+  const open = (next: string) => {
+    location.hash = next
+  }
+
+  if (page === RULES) return <RulesScreen onBack={() => open('')} />
   if (!ready) {
     return (
       <main className="notice">
@@ -66,7 +76,9 @@ export function App() {
       </main>
     )
   }
-  if (!shown) return <SetupScreen error={error} onStart={start} />
+  if (!shown) {
+    return <SetupScreen error={error} onStart={start} onRules={() => open(RULES)} />
+  }
   return (
     <GameScreen
       key={shown.id}
@@ -74,7 +86,7 @@ export function App() {
       catalog={catalog}
       onChange={setGame}
       onPlayAgain={() => start(shown.players.map(({ name, kind }) => ({ name, kind })))}
-      onLeave={() => (location.hash = '')}
+      onLeave={() => open('')}
     />
   )
 }

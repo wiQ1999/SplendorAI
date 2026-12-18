@@ -50,6 +50,7 @@ h1,
 h2,
 p,
 ol,
+ul,
 fieldset,
 legend {
   margin: 0;
@@ -160,20 +161,92 @@ button:disabled {
   stroke-linejoin: round;
 }
 
-/* Cards */
+/* Tokens: round chips with a notched rim. */
+
+.chip {
+  --size: 1.5rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+}
+
+.chip > * {
+  grid-area: 1 / 1;
+}
+
+.chip svg {
+  width: 100%;
+  height: 100%;
+}
+
+.chip .rim {
+  fill: var(--gem);
+  stroke: color-mix(in srgb, var(--on-gem) 55%, var(--gem));
+  stroke-width: 2;
+  stroke-dasharray: 5.76 2.88;
+}
+
+.chip .face {
+  fill: color-mix(in srgb, var(--on-gem) 14%, var(--gem));
+}
+
+.chip b {
+  z-index: 1;
+  font-size: calc(var(--size) * 0.58);
+  line-height: 1;
+  color: var(--on-gem);
+}
+
+.chip.none {
+  opacity: 0.35;
+}
+
+/* Owned cards: an upright card, or a pile when there are several. */
+
+.stack {
+  --size: 1.5rem;
+  display: grid;
+  place-items: center;
+  width: calc(var(--size) * 0.78);
+  height: var(--size);
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 3px;
+  background: var(--gem);
+  color: var(--on-gem);
+  font-size: calc(var(--size) * 0.6);
+  line-height: 1;
+}
+
+.stack.many {
+  box-shadow:
+    2px -2px 0 -0.5px var(--surface),
+    2px -2px 0 0.5px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.stack.none {
+  background: none;
+  border-style: dashed;
+  color: var(--soft-ink);
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+/* Cards size their contents by their own box, so they work at any scale. */
 
 .card,
 .deck,
 .noble {
   min-width: 0;
+  min-height: 0;
   border-radius: 8px;
 }
 
 .card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  aspect-ratio: 5 / 6;
+  container-type: size;
+  display: grid;
+  grid-template-rows: 42% 1fr;
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -184,63 +257,49 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 34%;
-  padding: 0 7%;
+  padding: 0 7cqw;
   background: var(--gem);
   color: var(--on-gem);
   border-bottom: 1px solid var(--line);
 }
 
 .card-top .icon {
+  width: min(26cqh, 22cqw, 1.75rem);
+  height: min(26cqh, 22cqw, 1.75rem);
   fill: color-mix(in srgb, var(--on-gem) 22%, var(--gem));
   stroke: var(--on-gem);
 }
 
 .points {
-  font-size: 1.375rem;
+  font-size: min(34cqh, 30cqw, 2.25rem);
   line-height: 1;
 }
 
 .costs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  align-items: center;
+  gap: 2px;
 }
 
 .card .costs {
-  padding: 6%;
+  align-self: end;
+  padding: 4cqh 4cqw;
 }
 
-.count {
-  display: grid;
-  place-items: center;
-  width: 1.625rem;
-  height: 1.625rem;
-}
-
-.count > * {
-  grid-area: 1 / 1;
-}
-
-.count .icon {
-  width: 100%;
-  height: 100%;
-}
-
-.count b {
-  font-size: 0.8125rem;
-  color: var(--on-gem);
+.card .costs .chip {
+  --size: min(22cqw, 42cqh, 2.25rem);
 }
 
 .card.affordable {
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent);
 }
 
 .card[aria-pressed='true'],
 .deck[aria-pressed='true'],
 .pile[aria-pressed='true'],
-.noble:enabled,
-button.holding {
+.noble:enabled {
+  border-color: var(--ring);
   box-shadow: 0 0 0 3px var(--ring);
 }
 
@@ -250,33 +309,61 @@ button.holding {
   background: none;
 }
 
-.card.hidden,
+.card.back,
 .deck {
   display: grid;
+  grid-template-rows: none;
   place-content: center;
   text-align: center;
   background: color-mix(in srgb, var(--accent) 22%, var(--surface));
   border: 1px solid var(--line);
 }
 
+.deck {
+  line-height: 1.2;
+}
+
+.pips {
+  letter-spacing: 0.15em;
+  margin-right: -0.15em;
+}
+
 .noble {
   display: flex;
+  justify-content: center;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.375rem 0.5rem;
+  gap: 0.375rem;
   border: 1px solid var(--line);
   background: var(--surface);
 }
 
-/* Game: one column on phones, the board beside the players on wide screens. */
+.noble .points {
+  font-size: 1.125rem;
+}
+
+.noble .stack {
+  --size: 1.25rem;
+}
+
+/*
+ * Game. The stage fills the window exactly and the rows of cards take the space that is left,
+ * so nothing scrolls. Only the opened history extends below.
+ */
 
 .game {
+  --history-bar: 2rem;
+  --gap: 0.375rem;
+}
+
+.stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
-  max-width: 34rem;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  gap: var(--gap);
+  height: calc(100svh - var(--history-bar));
+  max-width: 44rem;
   margin: 0 auto;
-  padding: 0.5rem 0.5rem 0;
+  padding: 0.375rem 0.5rem;
 }
 
 .bar {
@@ -292,65 +379,48 @@ button.holding {
 
 .bar button {
   margin-left: auto;
-  min-height: 36px;
+  min-height: 30px;
   padding: 0 0.75rem;
+  font-size: 0.875rem;
   font-weight: 400;
 }
 
-.board {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
-}
-
 .nobles {
-  display: flex;
-  gap: 0.375rem;
-}
-
-.nobles .noble {
-  flex: 1;
-  min-height: 2rem;
-  gap: 0.125rem;
-  padding: 0.375rem 0.125rem;
-  justify-content: center;
-}
-
-.nobles .points {
-  font-size: 1rem;
-}
-
-.nobles .costs {
-  flex-wrap: nowrap;
-  gap: 0;
-}
-
-.nobles .count {
-  width: clamp(1rem, 4.6vw, 1.1875rem);
-  height: clamp(1rem, 4.6vw, 1.1875rem);
-}
-
-.nobles .count b {
-  font-size: 0.75rem;
-}
-
-.table,
-.others {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.375rem;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  height: 1.875rem;
+}
+
+.seats-4 .noble .points {
+  font-size: 0.9375rem;
+}
+
+.seats-4 .noble {
+  gap: 0.1875rem;
+}
+
+.seats-4 .noble .stack {
+  --size: 1.125rem;
+}
+
+.table {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
 }
 
 .row {
   display: grid;
   grid-template-columns: 2.25rem repeat(4, minmax(0, 1fr));
-  gap: 0.375rem;
+  gap: var(--gap);
 }
 
 .bank {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.375rem;
+  gap: var(--gap);
 }
 
 .pile {
@@ -359,7 +429,7 @@ button.holding {
   justify-content: center;
   align-items: center;
   gap: 0.25rem;
-  min-height: 48px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -372,8 +442,8 @@ button.holding {
 
 .picked {
   position: absolute;
-  top: -8px;
-  right: -4px;
+  top: -6px;
+  right: -3px;
   padding: 0 0.375rem;
   border-radius: 999px;
   background: var(--ring);
@@ -382,12 +452,21 @@ button.holding {
   font-weight: 700;
 }
 
-/* Players */
+/* Players: the same compact arrangement for everyone. */
+
+.players {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+}
 
 .player {
+  --cell: 1.1875rem;
   display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
   gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
+  padding: 0.1875rem 0.375rem;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -396,174 +475,133 @@ button.holding {
 .player.current {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+
+.player.winner {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 
 .player header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: baseline;
-  gap: 0.5rem;
-  min-width: 0;
+  column-gap: 0.375rem;
+  line-height: 1.15;
 }
 
 .player h2 {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+
+.score {
+  grid-row: 2;
+  grid-column: 1;
+  font-size: 1.25rem;
+}
+
+.noble-count {
+  grid-row: 2;
+  grid-column: 2;
+  font-size: 0.6875rem;
+  color: var(--soft-ink);
+  white-space: nowrap;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.1875rem 0;
+  justify-items: center;
+  align-items: center;
+}
+
+.stats-label {
+  display: none;
+}
+
+.stat {
+  display: grid;
+  place-items: center;
+  min-height: var(--cell);
+}
+
+.stat .stack,
+.stat .chip {
+  --size: var(--cell);
+}
+
+button.stat {
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.hand {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.1875rem;
+  height: calc(var(--cell) * 2 + 0.25rem);
+}
+
+.hand .card {
+  grid-template-rows: 38% 1fr;
+  border-radius: 4px;
+}
+
+/* Too small for chips: the price becomes a grid of numbers. */
+.hand .card .costs {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 50%;
+  gap: 0;
+  padding: 0;
+}
+
+.hand .card .costs .chip {
+  width: auto;
+  height: auto;
+  place-items: stretch;
+}
+
+.hand .card .costs svg {
+  display: none;
+}
+
+.hand .card .costs b {
+  display: grid;
+  place-items: center;
+  background: var(--gem);
+  font-size: min(27cqh, 36cqw, 0.8125rem);
+}
+
+/* Actions keep a constant height, so the board does not jump. */
+
+.actions {
+  display: grid;
+  grid-template-rows: 1.375rem 44px;
+  gap: 0.25rem;
+}
+
+.actions p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.noble-count {
-  font-size: 0.8125rem;
-  color: var(--soft-ink);
-}
-
-.score {
-  margin-left: auto;
-  font-size: 1.25rem;
-  line-height: 1;
-}
-
-.tray {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.25rem;
-}
-
-.holding {
+.selected {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 0.25rem;
-  border-radius: 6px;
-}
-
-button.holding {
-  min-height: 40px;
-}
-
-.bonus {
-  min-width: 1.25rem;
-  border-radius: 4px;
-  background: var(--gem);
-  color: var(--on-gem);
-  border: 1px solid var(--line);
-  font-weight: 700;
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.bonus.none {
-  background: none;
-  color: var(--soft-ink);
-  font-weight: 400;
-}
-
-.count.none {
-  opacity: 0.4;
-}
-
-.hand {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 6rem));
-  gap: 0.375rem;
-}
-
-.mine .hand .card {
-  aspect-ratio: 8 / 5;
-}
-
-.hand .card-top {
-  min-height: 1.375rem;
-}
-
-.hand .points {
-  font-size: 0.9375rem;
-}
-
-.hand .count {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.hand .count b {
-  font-size: 0.75rem;
-}
-
-.hand .costs {
-  flex-wrap: nowrap;
-  gap: 1px;
-}
-
-.others .player {
-  grid-template-columns: 5rem minmax(0, 1fr);
-  align-items: center;
-  padding: 0.25rem 0.5rem;
-}
-
-.others .player header {
-  display: grid;
-  gap: 0;
-  font-size: 0.875rem;
-}
-
-.others .score {
-  grid-row: 2;
-  margin: 0;
-}
-
-.others .noble-count {
-  grid-row: 3;
-  font-size: 0.75rem;
-}
-
-.others .holding {
-  flex-direction: column;
-  gap: 1px;
-}
-
-.others .holding .count {
-  width: 1.375rem;
-  height: 1.375rem;
-}
-
-.others .bonus {
-  font-size: 0.75rem;
-}
-
-.others .bonus.none {
-  border-color: transparent;
-}
-
-.others .hand {
-  grid-column: 1 / -1;
-}
-
-.others .card {
-  aspect-ratio: auto;
-  height: 3.25rem;
-}
-
-.mine {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
-  margin: 0 -0.5rem;
-  padding: 0.5rem;
-  background: var(--paper);
-  border-top: 1px solid var(--line);
 }
 
-.actions {
-  display: grid;
-  gap: 0.375rem;
-  align-content: start;
-  min-height: 4.75rem;
-}
-
-.last-move {
-  color: var(--soft-ink);
-  font-size: 0.875rem;
+.selected .chip {
+  --size: 1.25rem;
 }
 
 .buttons {
@@ -573,151 +611,227 @@ button.holding {
 
 .buttons .primary {
   flex: 1;
+  padding: 0 0.5rem;
 }
 
-.results {
-  display: grid;
-  gap: 0.5rem;
+/* History */
+
+.history-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  height: var(--history-bar);
+  padding: 0 0.75rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  text-align: left;
 }
 
-.results h2 {
-  font-size: 1.25rem;
+.last-move {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft-ink);
 }
 
 .history {
-  display: none;
+  display: grid;
+  gap: 0.125rem;
+  max-width: 44rem;
+  max-height: 45svh;
+  margin: 0 auto;
+  padding: 0.5rem 0.75rem 1rem;
+  overflow-y: auto;
+  font-size: 0.875rem;
 }
 
-@media (min-width: 60rem) {
-  .game {
-    grid-template-columns: minmax(0, 1fr) 24rem;
-    grid-template-rows: auto auto auto auto 1fr;
+.history li {
+  display: grid;
+  grid-template-columns: 1.75rem 5.5rem 1fr;
+  gap: 0.5rem;
+}
+
+.history b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history .round {
+  color: var(--soft-ink);
+  text-align: right;
+}
+
+/* Moving tokens and cards */
+
+.flights {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+.flight > * {
+  width: 100%;
+  height: 100%;
+}
+
+.flight > .card,
+.flight > .noble {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .table .card {
+    animation: deal 0.35s 0.45s ease-out backwards;
+  }
+
+  @keyframes deal {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+  }
+}
+
+/* Wide windows: the board on the left, the players and actions on the right. */
+
+@media (orientation: landscape) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 25rem);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       'bar bar'
-      'board panel'
-      'board actions'
-      'board others'
-      'bank history';
-    gap: 0.75rem 1.5rem;
-    max-width: 72rem;
-    padding: 0.75rem 1.5rem;
+      'nobles players'
+      'table players'
+      'bank actions';
+    column-gap: 1rem;
+    max-width: calc(135svh + 26rem);
   }
 
   .bar {
     grid-area: bar;
   }
 
-  .board {
-    grid-area: board;
-    align-content: start;
-    justify-self: end;
-    width: 100%;
-    /* Keeps the whole board within the window height. */
-    max-width: calc((100vh - 14rem) * 1.5);
+  .players {
+    grid-area: players;
   }
 
-  .row {
-    grid-template-columns: 4rem repeat(4, minmax(0, 1fr));
+  .nobles {
+    grid-area: nobles;
   }
 
-  .row,
   .table {
-    gap: 0.625rem;
-  }
-
-  .board .card {
-    aspect-ratio: 1;
-  }
-
-  .board .points {
-    font-size: 1.75rem;
-  }
-
-  .table .count {
-    width: 1.875rem;
-    height: 1.875rem;
-  }
-
-  .table .count b {
-    font-size: 0.9375rem;
-  }
-
-  .others {
-    grid-area: others;
-  }
-
-  .others .player {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0.375rem 0.625rem;
-  }
-
-  .others .player header {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .others .score {
-    margin-left: auto;
-  }
-
-  .others .holding {
-    flex-direction: row;
-    gap: 0.25rem;
-  }
-
-  /* Lets the bank move under the board while the rest stays beside it. */
-  .mine {
-    display: contents;
-  }
-
-  .mine .player {
-    grid-area: panel;
+    grid-area: table;
   }
 
   .bank {
     grid-area: bank;
-    align-self: start;
   }
 
-  .actions,
-  .results {
+  .actions {
     grid-area: actions;
   }
+}
 
-  .nobles .noble {
-    min-height: 2.625rem;
-    gap: 0.5rem;
-    padding: 0.375rem 0.625rem;
-    justify-content: start;
+/* Enough room for labels and larger numbers. */
+
+@media (orientation: landscape) and (min-width: 60rem) and (min-height: 34rem) {
+  .game {
+    --gap: 0.5rem;
   }
 
-  .nobles .costs {
-    gap: 3px;
+  .stage {
+    padding: 0.5rem 1rem;
   }
 
-  .history {
-    grid-area: history;
-    display: grid;
-    align-content: start;
-    gap: 0.25rem;
-    font-size: 0.875rem;
+  .nobles {
+    height: 2.375rem;
+  }
+
+  .game .noble .stack {
+    --size: 1.5rem;
+  }
+
+  .row {
+    grid-template-columns: 3.5rem repeat(4, minmax(0, 1fr));
+  }
+
+  .players {
+    gap: 0.375rem;
+  }
+
+  .player {
+    --cell: 1.375rem;
+    grid-template-columns: minmax(0, 1fr) 8.25rem;
+    gap: 0.125rem 0.625rem;
+    padding: 0.25rem 0.625rem 0.375rem;
+  }
+
+  .player header {
+    grid-column: 1 / -1;
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .player h2 {
+    grid-column: 1;
+    font-size: 0.9375rem;
+  }
+
+  .noble-count {
+    grid-row: 1;
+    font-size: 0.8125rem;
+  }
+
+  .score {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .stats {
+    grid-template-columns: 3rem repeat(6, minmax(0, 1fr));
+  }
+
+  .stats-label {
+    display: block;
+    justify-self: start;
+    font-size: 0.75rem;
     color: var(--soft-ink);
   }
 }
 
-/* Setup */
+@media (orientation: landscape) and (min-width: 60rem) and (min-height: 46rem) {
+  .player {
+    --cell: 1.625rem;
+    padding: 0.375rem 0.625rem 0.5rem;
+  }
+}
+
+/* Setup and rules */
 
 .setup,
-.notice {
+.notice,
+.rules {
   display: grid;
   gap: 1.5rem;
   max-width: 28rem;
   margin: 0 auto;
-  padding: 12vh 1rem 2rem;
+  padding: clamp(1rem, 10vh, 6rem) 1rem 2rem;
 }
 
-.setup h1 {
-  font-size: 2.25rem;
+.setup h1,
+.rules h1 {
+  font-size: 2rem;
   line-height: 1.1;
 }
 
@@ -796,15 +910,18 @@ button.holding {
   color: var(--ruby);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .table .card {
-    animation: deal 0.35s ease-out;
-  }
+.rules {
+  max-width: 38rem;
+  padding-top: 2rem;
+}
 
-  @keyframes deal {
-    from {
-      opacity: 0;
-      transform: translateX(-12px);
-    }
-  }
+.rules h2 {
+  margin-bottom: 0.375rem;
+  font-size: 1.125rem;
+}
+
+.rules ul {
+  display: grid;
+  gap: 0.375rem;
+  padding-left: 1.25rem;
 }
