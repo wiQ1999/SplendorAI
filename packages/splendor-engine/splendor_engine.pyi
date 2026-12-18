@@ -10,7 +10,7 @@ Invalid input raises `ValueError`.
 
 from typing import Literal, final
 
-type Phase = Literal[
+type _Phase = Literal[
     "action", "reveal", "return_tokens", "choose_noble", "finished", "stalemate"
 ]
 
@@ -85,7 +85,7 @@ class Game:
     @property
     def round(self) -> int: ...
     @property
-    def phase(self) -> Phase: ...
+    def phase(self) -> _Phase: ...
     @property
     def is_over(self) -> bool: ...
     def legal_moves(self) -> list[str]: ...
@@ -103,3 +103,24 @@ class Game:
         """Replace unknown reserved cards with random possible ones."""
     def copy(self) -> Game: ...
     def rewards(self) -> list[float] | None: ...
+
+@final
+class RankedMove:
+    @property
+    def move(self) -> str: ...
+    @property
+    def win_chance(self) -> float | None:
+        """Estimated probability of winning, for bots that can tell."""
+
+@final
+class Bot:
+    """Bots see only what the current player would see at the table."""
+
+    @staticmethod
+    def random(seed: int) -> Bot: ...
+    @staticmethod
+    def greedy(seed: int) -> Bot: ...
+    @staticmethod
+    def mcts(milliseconds: int, threads: int, seed: int) -> Bot: ...
+    def rank(self, game: Game) -> list[RankedMove]:
+        """Legal moves from best to worst; empty when nobody is to move."""

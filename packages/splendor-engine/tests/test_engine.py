@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from splendor_engine import CARDS, MOVES, NOBLES, Game
+from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game
 
 
 def test_constants() -> None:
@@ -70,3 +70,17 @@ def test_copy_is_independent() -> None:
     copy = game.copy()
     copy.play("take DSE")
     assert game.bank == [4, 4, 4, 4, 4, 5]
+
+
+@pytest.mark.parametrize("bot", [Bot.random(0), Bot.greedy(0), Bot.mcts(20, 2, 0)])
+def test_bot_ranks_every_legal_move(bot: Bot) -> None:
+    game = Game(3, seed=0)
+    ranked = bot.rank(game)
+    assert sorted(entry.move for entry in ranked) == sorted(game.legal_moves())
+
+
+def test_only_mcts_estimates_win_chance() -> None:
+    game = Game(2, seed=0)
+    assert Bot.greedy(0).rank(game)[0].win_chance is None
+    chance = Bot.mcts(20, 1, 0).rank(game)[0].win_chance
+    assert chance is not None and 0 <= chance <= 1

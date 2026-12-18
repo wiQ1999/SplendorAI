@@ -14,8 +14,8 @@ cache-keys = [
     { file = "Cargo.toml" },
     { file = "src/**/*.rs" },
     { file = "../../Cargo.lock" },
-    { file = "../../crates/splendor-engine/Cargo.toml" },
-    { file = "../../crates/splendor-engine/src/**/*.rs" },
+    { file = "../../crates/*/Cargo.toml" },
+    { file = "../../crates/*/src/**/*.rs" },
 ]
 
 [tool.pyright]

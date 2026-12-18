@@ -8,7 +8,7 @@ use crate::types::{Player, widen};
 
 #[pyclass(module = "splendor_engine")]
 pub struct Game {
-    game: rules::Game,
+    pub game: rules::Game,
     rng: Pcg64,
 }
 

@@ -12,4 +12,5 @@ crate-type = ["cdylib"]
 pyo3 = { version = "0.30.1", features = ["abi3-py313"] }
 rand = { version = "0.10.5", default-features = false }
 rand_pcg = "0.10.3"
+bots = { path = "../../crates/splendor-bots", package = "splendor-bots" }
 rules = { version = "0.1.0", path = "../../crates/splendor-engine", package = "splendor-engine" }

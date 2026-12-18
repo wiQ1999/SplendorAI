@@ -132,6 +132,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "splendor-bots"
+version = "0.1.0"
+dependencies = [
+ "rand",
+ "rand_pcg",
+ "splendor-engine",
+]
+
+[[package]]
 name = "splendor-engine"
 version = "0.1.0"
 dependencies = [
@@ -147,6 +156,7 @@ dependencies = [
  "pyo3",
  "rand",
  "rand_pcg",
+ "splendor-bots",
  "splendor-engine",
 ]
 

@@ -1,5 +1,6 @@
 use pyo3::prelude::*;
 
+mod bot;
 mod game;
 mod types;
 
@@ -8,6 +9,8 @@ mod splendor_engine {
     use pyo3::prelude::*;
     use pyo3::types::PyTuple;
 
+    #[pymodule_export]
+    use crate::bot::{Bot, RankedMove};
     #[pymodule_export]
     use crate::game::Game;
     #[pymodule_export]
