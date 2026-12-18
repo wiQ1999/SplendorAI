@@ -1,0 +1,10 @@
+[package]
+name = "splendor-bots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rand = { version = "0.10.5", default-features = false, features = ["alloc"] }
+rand_pcg = "0.10.3"
+splendor-engine = { path = "../splendor-engine" }
