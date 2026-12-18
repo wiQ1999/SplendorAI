@@ -8,13 +8,14 @@ use crate::error::GameError;
 use crate::gem::{GOLD, Gem, GemSet, Token, Tokens};
 use crate::moves::{Move, MoveList};
 use crate::player::{Player, Reserved};
+use crate::position::{PlayerPosition, Position, PositionError};
 
 #[cfg(test)]
 mod tests;
 
 const SLOTS: usize = 4;
-const GOLD_TOKENS: u8 = 5;
-const WINNING_POINTS: u8 = 15;
+pub(crate) const GOLD_TOKENS: u8 = 5;
+pub(crate) const WINNING_POINTS: u8 = 15;
 const MIN_PILE_FOR_TWO: u8 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,18 +41,18 @@ pub enum Reveal {
 /// supplied from a physical game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Game {
-    bank: Tokens,
-    table: [[Option<CardId>; SLOTS]; 3],
-    deck_sizes: [u8; 3],
+    pub(crate) bank: Tokens,
+    pub(crate) table: [[Option<CardId>; SLOTS]; 3],
+    pub(crate) deck_sizes: [u8; 3],
     /// Cards in the decks, plus reserved cards with an unknown identity.
-    unseen: CardSet,
-    nobles: ArrayVec<Option<NobleId>, 5>,
-    players: ArrayVec<Player, 4>,
-    current: usize,
-    round: u16,
-    phase: Phase,
-    last_round: bool,
-    consecutive_passes: usize,
+    pub(crate) unseen: CardSet,
+    pub(crate) nobles: ArrayVec<Option<NobleId>, 5>,
+    pub(crate) players: ArrayVec<Player, 4>,
+    pub(crate) current: usize,
+    pub(crate) round: u16,
+    pub(crate) phase: Phase,
+    pub(crate) last_round: bool,
+    pub(crate) consecutive_passes: usize,
 }
 
 impl Game {
@@ -77,39 +78,19 @@ impl Game {
         table: [[CardId; SLOTS]; 3],
         nobles: &[NobleId],
     ) -> Result<Game, GameError> {
-        let gems = match players {
-            2 => 4,
-            3 => 5,
-            4 => 7,
-            _ => return Err(GameError::InvalidSetup),
-        };
-        let nobles_repeat = (1..nobles.len()).any(|i| nobles[..i].contains(&nobles[i]));
-        if nobles.len() != players + 1 || nobles_repeat {
-            return Err(GameError::InvalidSetup);
-        }
-
-        let mut unseen = CardSet::ALL;
-        for (tier, row) in TIERS.into_iter().zip(&table) {
-            for &id in row {
-                if id.card().tier != tier || !unseen.remove(id) {
-                    return Err(GameError::InvalidSetup);
-                }
-            }
-        }
-
-        Ok(Game {
-            bank: [gems, gems, gems, gems, gems, GOLD_TOKENS],
+        let position = Position {
+            players: vec![PlayerPosition::default(); players],
             table: table.map(|row| row.map(Some)),
-            deck_sizes: TIERS.map(|tier| (CardSet::of_tier(tier).len() - SLOTS) as u8),
-            unseen,
-            nobles: nobles.iter().copied().map(Some).collect(),
-            players: (0..players).map(|_| Player::default()).collect(),
-            current: 0,
+            nobles: nobles.to_vec(),
+            current_player: 0,
             round: 0,
-            phase: Phase::Action,
-            last_round: false,
-            consecutive_passes: 0,
-        })
+        };
+        Game::from_position(position).map_err(|_| GameError::InvalidSetup)
+    }
+
+    /// Continues a game from any position at the start of a turn.
+    pub fn from_position(position: Position) -> Result<Game, PositionError> {
+        position.into_game()
     }
 
     pub fn bank(&self) -> &Tokens {
@@ -309,6 +290,23 @@ impl Game {
             }
             _ => Err(GameError::UnexpectedReveal),
         }
+    }
+
+    /// Cards that an unknown reserved card of the current player could be, if they buy it now.
+    pub fn possible_purchases(&self, index: usize) -> CardSet {
+        let player = self.player();
+        let mut cards = match player.reserved.get(index) {
+            Some(reserved) if reserved.card.is_none() && self.phase == Phase::Action => {
+                self.unseen_of_tier(reserved.tier)
+            }
+            _ => CardSet::default(),
+        };
+        for id in cards.iter() {
+            if player.default_payment(id.card()).is_none() {
+                cards.remove(id);
+            }
+        }
+        cards
     }
 
     /// Records the identity of a reserved card that was unknown until now.

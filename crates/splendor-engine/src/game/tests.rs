@@ -389,6 +389,8 @@ fn unknown_reserved_card_must_be_identified_before_buying() {
     game.play(mv("take DSE")).unwrap();
     game.players[0].bonuses = [9; 5];
     assert_eq!(game.play(mv("buy hand/0")), Err(GameError::IllegalMove));
+    assert_eq!(game.possible_purchases(0), game.unseen_of_tier(1));
+    assert!(game.possible_purchases(1).is_empty());
 
     let visible = game.table[0][0].unwrap();
     let unseen = game.unseen_of_tier(1).iter().next().unwrap();
@@ -403,6 +405,91 @@ fn unknown_reserved_card_must_be_identified_before_buying() {
     game.identify_reserved(0, 0, unseen).unwrap();
     game.play(mv("buy hand/0")).unwrap();
     assert!(game.players[0].cards.contains(unseen));
+}
+
+/// The position as someone looking at the table would write it down.
+fn describe(game: &Game) -> Position {
+    let player = |p: &Player| PlayerPosition {
+        tokens: p.tokens,
+        cards: p.cards.iter().collect(),
+        reserved: p.reserved.to_vec(),
+        nobles: p.nobles.to_vec(),
+    };
+    Position {
+        players: game.players.iter().map(player).collect(),
+        table: game.table,
+        nobles: game.nobles.iter().flatten().copied().collect(),
+        current_player: game.current,
+        round: game.round,
+    }
+}
+
+#[test]
+fn any_position_can_be_rebuilt_from_its_description() {
+    for seed in 0..60 {
+        let mut rng = Pcg64::seed_from_u64(seed);
+        let mut game = Game::new(2 + seed as usize % 3, &mut rng).unwrap();
+        while let Some(&mv) = game.legal_moves().choose(&mut rng) {
+            game.play_and_reveal(mv, &mut rng).unwrap();
+            if game.phase != Phase::Action {
+                continue;
+            }
+            for known in [game.clone(), game.view(0)] {
+                let rebuilt = Game::from_position(describe(&known)).unwrap();
+                assert_consistent(&rebuilt);
+                assert_eq!(rebuilt.bank, known.bank);
+                assert_eq!(rebuilt.deck_sizes, known.deck_sizes);
+                assert_eq!(rebuilt.unseen, known.unseen);
+                assert_eq!(rebuilt.players, known.players);
+                assert_eq!(rebuilt.last_round, known.last_round);
+                let moves = known.legal_moves();
+                let same = rebuilt.legal_moves() == moves || known.phase != rebuilt.phase;
+                assert!(same);
+            }
+        }
+    }
+}
+
+#[test]
+fn impossible_positions_are_rejected() {
+    let (game, _) = new_game(2);
+    let check = |change: &dyn Fn(&mut Position), expected| {
+        let mut position = describe(&game);
+        change(&mut position);
+        assert_eq!(Game::from_position(position).unwrap_err(), expected);
+    };
+    let on_table = game.table[0][0].unwrap();
+    let unknown = Reserved {
+        tier: 1,
+        card: None,
+        hidden: true,
+    };
+
+    check(&|p| p.current_player = 2, PositionError::PlayerCount);
+    check(
+        &|p| p.players[0].tokens = [4, 4, 3, 0, 0, 0],
+        PositionError::TokenLimit,
+    );
+    check(&|p| p.players[0].tokens[0] = 5, PositionError::TokenSupply);
+    check(
+        &|p| p.players[0].reserved = vec![unknown; 4],
+        PositionError::HandLimit,
+    );
+    check(
+        &|p| p.players[0].cards.push(on_table),
+        PositionError::RepeatedCard,
+    );
+    check(&|p| p.table[0][0] = p.table[1][0], PositionError::WrongTier);
+    check(&|p| p.table[2][1] = None, PositionError::MissingCard);
+    check(&|p| p.nobles.truncate(2), PositionError::NobleCount);
+    check(&|p| p.nobles[0] = p.nobles[1], PositionError::RepeatedNoble);
+    check(
+        &|p| {
+            let noble = p.nobles.pop().unwrap();
+            p.players[1].nobles.push(noble);
+        },
+        PositionError::UnearnedNoble,
+    );
 }
 
 #[test]
