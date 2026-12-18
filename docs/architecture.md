@@ -1,41 +1,49 @@
 # Architecture
 
-## Package dependency graph
+Goals, decisions and stages are described in [the project vision](decisions/20261218-project-vision.md).
+This document covers only what exists in the repository.
+
+## Structure
 
 ```
-splendor-core
-    ├── splendor-openspiel  (training only)
-    │       └── splendor-training
-    └── splendor-inference  (runtime only)
-            ├── splendor-cli
-            └── splendor-gui
+crates/splendor-engine        Rust: rules, game state, legal moves
+        │
+packages/splendor-engine      Python bindings (PyO3, built with maturin)
+
+packages/splendor-core        legacy Python engine
+        │
+packages/splendor-cli         legacy terminal app
 ```
 
-The graph is strictly acyclic. `splendor-core` has no dependencies on any other workspace package. `splendor-cli` and `splendor-gui` must never depend on `splendor-openspiel` or `splendor-training`.
+The Rust crate is the single source of truth for game logic. It does not depend on Python, so it can later be compiled to WebAssembly.
+The bindings only translate types; they contain no rules.
 
-## Training / runtime boundary
+The legacy packages are unrelated to the new engine and follow older, simplified rules. Do not extend them. They are removed once the web app replaces the terminal app.
 
-The only artefact crossing the boundary between the training stack and the runtime applications is the exported ONNX model (`models/policy.onnx`).
+## Engine concepts
 
-```
-[splendor-training] -- export --> models/policy.onnx -- load --> [splendor-inference]
-```
+- **Phases.** A turn is a sequence of small decisions: the action, returning tokens, choosing a noble. `legal_moves` always lists the choices for the current phase.
+- **Reveals are separate from moves.** When a card leaves a deck, the game waits in the `Reveal` phase. The card is drawn at random or supplied from a physical table.
+- **Decks have no order.** The state stores which cards are unseen, not their sequence, so nothing about future cards can leak to a bot.
+- **Hidden information.** `view(player)` removes opponents' blind reservations. `determinize` fills unknown cards with random possible ones, which search algorithms need.
+- **Fixed move list.** `Move::all()` lists all 72 moves in a stable order, which serves as the output layout for models. Changing it invalidates trained models.
+- **Payments.** Generated purchases spend gems before gold. `buy_with_payment` records any other legal payment.
 
-This ensures that end-user applications carry no dependency on OpenSpiel or PyTorch.
+## Workspaces
 
-## Package responsibilities
+- `Cargo.toml` defines the Rust workspace, `pyproject.toml` the `uv` workspace.
+- Each Python package has its own `pyproject.toml` and declares workspace dependencies in its own `[tool.uv.sources]`. All share one virtual environment.
+- `uv sync --all-packages` compiles the engine, and recompiles it when Rust sources change.
 
-| Package | Key dependencies | Role |
-|---|---|---|
-| `splendor-core` | — | Game rules, state, legal actions |
-| `splendor-openspiel` | `open_spiel` | OpenSpiel adapter for self-play |
-| `splendor-training` | `torch`, `splendor-openspiel` | Self-play loop, ONNX export |
-| `splendor-inference` | `onnxruntime` | Policy/value prediction at runtime |
-| `splendor-cli` | `rich`, `textual` | Terminal application |
-| `splendor-gui` | `PySide6` | Desktop GUI application |
+## Performance
 
-## Workspace management
+Random playouts on a Ryzen 5 4600H, single thread, 2026-12-18:
 
-Monorepo managed with `uv` workspaces. Each package under `packages/` has its own `pyproject.toml`. All packages share a single virtual environment rooted at the repository level.
+| Engine | Moves per second |
+|---|---|
+| Rust | about 5,500,000 |
+| Rust, called from Python for each move | about 120,000 |
+| Legacy Python | about 16,000 |
 
-Cross-package dependencies are declared as standard `dependencies` entries and resolved locally via `[tool.uv.sources]` in the root `pyproject.toml` — no publishing to PyPI required.
+Calling the engine move by move from Python loses most of the speed, so search and self-play loops belong in Rust.
+Measure with `cargo run --release --example playouts`.

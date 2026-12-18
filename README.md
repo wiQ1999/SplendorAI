@@ -1,49 +1,55 @@
 # Splendor AI
 
-A Python implementation of the [Splendor](https://www.spacecowboys.fr/splendor) board game with an AI opponent trained via self-play using an AlphaZero-style neural network.
+An experimental project around the board game [Splendor](https://www.spacecowboys.fr/splendor). It aims to:
 
-Play against the AI in the terminal or in a graphical desktop application.
+- compare different AI approaches for 2–4 players,
+- provide a web app for playing against AI and for getting hints during a physical game,
+- read the state of a physical game from photos,
+- extract strategies that people can use.
+
+**Current state:** the rules engine is ready, written in Rust with Python bindings. The AI, the web app and photo reading are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
 
 ## Requirements
 
 - Python 3.13+
-- [uv](https://docs.astral.sh/uv/) package manager
+- [uv](https://docs.astral.sh/uv/)
+- [Rust](https://rustup.rs/) 1.85+; on Windows also the "Desktop development with C++" workload of Visual Studio
 
 ## Installation
 
 ```bash
 git clone https://github.com/wiQ1999/SplendorAI.git
 cd SplendorAI
-uv sync
+uv sync --all-packages
 ```
 
 ## Usage
 
-**Terminal application:**
+From Python:
+
+```python
+from splendor_engine import Game
+
+game = Game(players=2, seed=1)
+print(game.legal_moves())
+game.play("take DSE")
+```
+
+A simple terminal game without AI, based on the older Python engine:
 
 ```bash
 uv run splendor
 ```
 
-**Desktop GUI:**
-
-```bash
-uv run python -m splendor_gui
-```
-
-## How it works
-
-The AI is trained through self-play using [OpenSpiel](https://github.com/google-deepmind/open_spiel) and PyTorch. The trained model is exported to ONNX and loaded by both applications at runtime — neither app depends on the training stack.
-
 ## Contributing
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change. Make sure all tests pass before submitting:
+Pull requests are welcome. For major changes, please open an issue first. Make sure all tests pass before submitting:
 
 ```bash
+cargo test --workspace
 uv run pytest
-uv run pyright .\packages\<DIRECTORY>
 ```
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE.md)
