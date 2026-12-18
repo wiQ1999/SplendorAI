@@ -1,8 +1,8 @@
 {
     "python.testing.pytestEnabled": true,
     "python.testing.pytestArgs": [
-        "packages/splendor-core/tests",
-        "packages/splendor-cli/tests"
+        "packages/splendor-engine/tests",
+        "packages/splendor-server/tests"
     ],
     "python.testing.unittestEnabled": false,
     "python.analysis.typeCheckingMode": "basic"
