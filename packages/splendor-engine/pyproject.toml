@@ -1,0 +1,26 @@
+[project]
+name = "splendor-engine"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "src/**/*.rs" },
+    { file = "../../Cargo.lock" },
+    { file = "../../crates/splendor-engine/Cargo.toml" },
+    { file = "../../crates/splendor-engine/src/**/*.rs" },
+]
+
+[tool.pyright]
+include = ["tests", "splendor_engine.pyi"]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+venvPath = "../.."
+venv = ".venv"

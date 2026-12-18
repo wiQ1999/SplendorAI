@@ -1,0 +1,72 @@
+import random
+
+import pytest
+from splendor_engine import CARDS, MOVES, NOBLES, Game
+
+
+def test_constants() -> None:
+    assert (len(CARDS), len(NOBLES), len(MOVES)) == (90, 10, 72)
+    assert CARDS[0].cost == [0, 3, 0, 0, 0]
+
+
+@pytest.mark.parametrize("players", [2, 3, 4])
+def test_random_game_finishes(players: int) -> None:
+    rng = random.Random(1)
+    game = Game(players, seed=1)
+    while not game.is_over:
+        game.play(rng.choice(game.legal_moves()))
+    rewards = game.rewards()
+    assert rewards is not None
+    assert abs(sum(rewards) - 1) < 1e-6
+
+
+def test_same_seed_repeats_the_game() -> None:
+    first, second = Game(2, seed=5), Game(2, seed=5)
+    for game in (first, second):
+        game.play("reserve 1/deck")
+    assert first.table == second.table
+    assert first.players[0].reserved[0].card == second.players[0].reserved[0].card
+
+
+def test_invalid_input_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="invalid number of players"):
+        Game(5, seed=0)
+    game = Game(2, seed=0)
+    with pytest.raises(ValueError, match="not legal"):
+        game.play("take D")
+    with pytest.raises(ValueError, match="does not describe"):
+        game.play("steal everything")
+
+
+def test_physical_game_is_recorded_with_revealed_cards() -> None:
+    table = [[0, 1, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]]
+    game = Game.from_setup(2, table, [0, 1, 2], seed=0)
+
+    game.record("reserve 1/0")
+    assert game.phase == "reveal"
+    assert 4 in game.possible_reveals()
+    game.reveal(4)
+    assert game.table[0] == [4, 1, 2, 3]
+
+    game.record("reserve 2/deck")
+    game.reveal(None)
+    assert game.players[1].reserved[0].card is None
+    game.identify_reserved(1, 0, 44)
+    assert game.players[1].reserved[0].card == 44
+
+
+def test_view_hides_blind_reservation() -> None:
+    game = Game(2, seed=0)
+    game.play("reserve 3/deck")
+    view = game.view(1)
+    assert game.players[0].reserved[0].card is not None
+    assert view.players[0].reserved[0].card is None
+    view.determinize()
+    assert view.players[0].reserved[0].card is not None
+
+
+def test_copy_is_independent() -> None:
+    game = Game(2, seed=0)
+    copy = game.copy()
+    copy.play("take DSE")
+    assert game.bank == [4, 4, 4, 4, 4, 5]
