@@ -1,0 +1,91 @@
+import type { Catalog, GameState, PlayerPosition, Position } from './api'
+import { GOLD, TOKENS } from './gems'
+
+const SLOTS = 4
+const TIERS = 3
+const GEMS_IN_GAME: Record<number, number> = { 2: 4, 3: 5, 4: 7 }
+const GOLD_IN_GAME = 5
+
+export const nobleCount = (players: number) => players + 1
+
+export const emptyPlayer = (): PlayerPosition => ({
+  tokens: TOKENS.map(() => 0),
+  cards: [],
+  reserved: [],
+  nobles: [],
+})
+
+/** A new game before anything on the table is entered. */
+export const emptyPosition = (players: number): Position => ({
+  players: Array.from({ length: players }, emptyPlayer),
+  table: Array.from({ length: TIERS }, () => Array<number | null>(SLOTS).fill(null)),
+  nobles: [],
+  current_player: 0,
+  round: 0,
+})
+
+export const positionOf = (game: GameState): Position => ({
+  players: game.players.map(({ tokens, cards, reserved, nobles }) => ({
+    tokens,
+    cards,
+    reserved,
+    nobles,
+  })),
+  table: game.table,
+  nobles: game.nobles.filter((id) => id !== null),
+  current_player: game.current_player,
+  round: game.round,
+})
+
+/** Keeps what was already entered when the number of players changes. */
+export function withPlayerCount(position: Position, count: number): Position {
+  return {
+    ...position,
+    players: Array.from({ length: count }, (_, i) => position.players[i] ?? emptyPlayer()),
+    nobles: position.nobles.slice(0, nobleCount(count)),
+    current_player: Math.min(position.current_player, count - 1),
+  }
+}
+
+/** Tokens left in the bank; negative when more were entered than the game has. */
+export function bankOf(position: Position): number[] {
+  const gems = GEMS_IN_GAME[position.players.length]
+  return TOKENS.map((_, token) => {
+    const held = position.players.reduce((sum, player) => sum + player.tokens[token], 0)
+    return (token === GOLD ? GOLD_IN_GAME : gems) - held
+  })
+}
+
+/** Cards of a tier that have not been placed anywhere yet. */
+export function freeCards(position: Position, catalog: Catalog, tier?: number): number[] {
+  const used = new Set([
+    ...position.table.flat(),
+    ...position.players.flatMap((player) => player.cards),
+    ...position.players.flatMap((player) => player.reserved.map(({ card }) => card)),
+  ])
+  return catalog.cards.flatMap((card, id) =>
+    !used.has(id) && (tier === undefined || card.tier === tier) ? [id] : [],
+  )
+}
+
+export interface Slot {
+  row: number
+  slot: number
+}
+
+/** The next empty slot in the order seen on the table, from the highest level down. */
+export function nextEmptySlot(table: Position['table'], after: Slot): Slot | null {
+  const order = table.flatMap((cards, row) => cards.map((_, slot) => ({ row, slot })))
+  order.sort((a, b) => b.row - a.row || a.slot - b.slot)
+  const start = order.findIndex(({ row, slot }) => row === after.row && slot === after.slot) + 1
+  const rotated = [...order.slice(start), ...order.slice(0, start)]
+  return rotated.find(({ row, slot }) => table[row][slot] === null) ?? null
+}
+
+/** Nobles whose required cards the player owns. */
+export function earnedNobles(player: PlayerPosition, catalog: Catalog, nobles: number[]) {
+  const owned = (gem: number) => player.cards.filter((id) => catalog.cards[id].bonus === gem)
+  return nobles.filter((id) =>
+    catalog.nobles[id].requirement.every((count, gem) => owned(gem).length >= count),
+  )
+}

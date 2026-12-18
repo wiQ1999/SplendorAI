@@ -25,15 +25,44 @@ export interface Catalog {
 export interface Reserved {
   tier: number
   card: number | null
+  /** Drawn from a deck, so opponents have not seen it. */
+  hidden: boolean
 }
 
-export interface Player extends Seat {
+export interface PlayerPosition {
   tokens: number[]
-  bonuses: number[]
-  points: number
   cards: number[]
   reserved: Reserved[]
   nobles: number[]
+}
+
+/** A physical table at the start of a turn. */
+export interface Position {
+  players: PlayerPosition[]
+  table: (number | null)[][]
+  nobles: number[]
+  current_player: number
+  round: number
+}
+
+export interface Effect {
+  kind: 'finishes' | 'points' | 'noble' | 'noble_progress' | 'unlocks' | 'denies'
+  amount: number | null
+  card: number | null
+  noble: number | null
+  seat: number | null
+}
+
+export interface Hint {
+  move: string
+  card: number | null
+  win_chance: number | null
+  effects: Effect[]
+}
+
+export interface Player extends Seat, PlayerPosition {
+  bonuses: number[]
+  points: number
 }
 
 export interface LogEntry {
@@ -46,6 +75,8 @@ export interface LogEntry {
 
 export interface GameState {
   id: string
+  /** Played on a real table and only recorded here. */
+  physical: boolean
   version: number
   phase: 'action' | 'reveal' | 'return_tokens' | 'choose_noble' | 'finished' | 'stalemate'
   round: number
@@ -60,25 +91,35 @@ export interface GameState {
   legal_moves: string[]
   log: LogEntry[]
   rewards: number[] | null
+  can_undo: boolean
+  /** Cards that could be the one waiting to be revealed. */
+  reveal_options: number[]
+  /** For each reserved card of the current player: what it could be, if unknown. */
+  purchase_options: number[][]
 }
 
 export class ApiError extends Error {
   readonly status: number
+  readonly detail: string
 
-  constructor(status: number) {
-    super(`request failed with status ${status}`)
+  constructor(status: number, detail: string) {
+    super(`request failed with status ${status}: ${detail}`)
     this.status = status
+    this.detail = detail
   }
 }
 
-async function request<T>(path: string, body?: object): Promise<T> {
+async function request<T>(path: string, body?: object, method = 'POST'): Promise<T> {
   const options = body && {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }
   const response = await fetch(`/api${path}`, options)
-  if (!response.ok) throw new ApiError(response.status)
+  if (!response.ok) {
+    const { detail } = await response.json().catch(() => ({ detail: '' }))
+    throw new ApiError(response.status, String(detail))
+  }
   return response.json()
 }
 
@@ -86,8 +127,22 @@ export const api = {
   catalog: () => request<Catalog>('/catalog'),
   createGame: (seats: Seat[]) => request<GameState>('/games', { seats }),
   game: (id: string) => request<GameState>(`/games/${encodeURIComponent(id)}`),
-  play: (game: GameState, move: string) =>
-    request<GameState>(`/games/${game.id}/moves`, { version: game.version, move }),
+  createTable: (names: string[], advised: number, position: Position) =>
+    request<GameState>('/tables', { names, advised, position }),
+  play: (game: GameState, move: string, card?: number) =>
+    request<GameState>(`/games/${game.id}/moves`, { version: game.version, move, card }),
+  reveal: (game: GameState, card: number) =>
+    request<GameState>(`/games/${game.id}/reveal`, { version: game.version, card }),
+  undo: (game: GameState) =>
+    request<GameState>(`/games/${game.id}/undo`, { version: game.version }),
+  correct: (game: GameState, position: Position) =>
+    request<GameState>(
+      `/games/${game.id}/position`,
+      { version: game.version, position },
+      'PUT',
+    ),
+  hints: (game: GameState) =>
+    request<{ hints: Hint[] }>(`/games/${game.id}/hints`, { version: game.version }),
   playBot: (game: GameState) =>
     request<GameState>(`/games/${game.id}/bot-moves`, { version: game.version }),
 }

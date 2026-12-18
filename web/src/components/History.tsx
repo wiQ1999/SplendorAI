@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import type { Catalog, GameState } from '../api'
+import type { Catalog, GameState, LogEntry } from '../api'
+import { CORRECTION } from '../moves'
 import { describeMove, text } from '../text'
 
 interface Props {
@@ -12,6 +13,9 @@ export function History({ game, catalog }: Props) {
   const [open, setOpen] = useState(false)
   const list = useRef<HTMLOListElement>(null)
   const last = game.log.at(-1)
+
+  const nameOf = (entry: LogEntry) =>
+    entry.move === CORRECTION ? '' : game.players[entry.seat].name
 
   const toggle = () => {
     setOpen(!open)
@@ -28,7 +32,7 @@ export function History({ game, catalog }: Props) {
         <b>{text.history}</b>
         <span className="last-move">
           {last
-            ? `${game.players[last.seat].name} ${describeMove(last, catalog)}`
+            ? `${nameOf(last)} ${describeMove(last, catalog)}`
             : text.noMoves}
         </span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
@@ -39,7 +43,7 @@ export function History({ game, catalog }: Props) {
             .map((entry, index) => (
               <li key={index}>
                 <span className="round">{entry.round + 1}</span>
-                <b>{game.players[entry.seat].name}</b>
+                <b>{nameOf(entry)}</b>
                 <span>{describeMove(entry, catalog)}</span>
               </li>
             ))

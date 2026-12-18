@@ -16,6 +16,9 @@ interface Props {
   /** Moves this player may make right now from the screen. */
   legalMoves: string[]
   target: Target | null
+  /** Whether an unknown reserved card can be bought once it is identified. */
+  canIdentify: (index: number) => boolean
+  onIdentify: (index: number) => void
   onTarget: (target: Target) => void
   onMove: (move: string) => void
 }
@@ -23,6 +26,7 @@ interface Props {
 /** Identical for every player: owned cards above, tokens below, reserved cards beside. */
 export function PlayerPanel(props: Props) {
   const { seat, player, catalog, current, winner, legalMoves, target, onTarget, onMove } = props
+  const { canIdentify, onIdentify } = props
   const classes = ['player', current && 'current', winner && 'winner'].filter(Boolean).join(' ')
 
   return (
@@ -90,16 +94,18 @@ export function PlayerPanel(props: Props) {
           if (!reserved) return <span key={index} className="card empty" data-spot={spot} />
           const place = `hand/${index}`
           if (reserved.card === null) {
+            const canBuy = canIdentify(index)
             return (
-              <span
+              <button
                 key={index}
-                className="card back"
-                role="img"
+                className={canBuy ? 'card back affordable' : 'card back'}
                 data-spot={spot}
                 aria-label={text.hiddenCard(reserved.tier)}
+                disabled={!canBuy}
+                onClick={() => onIdentify(index)}
               >
                 {'•'.repeat(reserved.tier)}
-              </span>
+              </button>
             )
           }
           const card: Target = { place, card: reserved.card, seat }

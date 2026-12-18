@@ -18,19 +18,21 @@ export function CardFace({ card }: { card: Card }) {
 
 interface CardProps {
   card: Card
+  /** Replaces the description of the card for screen readers. */
+  label?: string
   spot?: string
   selected?: boolean
   affordable?: boolean
   onSelect?: () => void
 }
 
-export function CardView({ card, spot, selected, affordable, onSelect }: CardProps) {
+export function CardView({ card, label, spot, selected, affordable, onSelect }: CardProps) {
   const classes = ['card', GEMS[card.bonus], affordable && 'affordable'].filter(Boolean).join(' ')
   return (
     <button
       className={classes}
       data-spot={spot}
-      aria-label={describeCard(card)}
+      aria-label={label ?? describeCard(card)}
       aria-pressed={selected ?? false}
       disabled={!onSelect}
       onClick={onSelect}

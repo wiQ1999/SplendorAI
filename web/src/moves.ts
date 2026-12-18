@@ -3,6 +3,9 @@ import { GEMS, LETTERS } from './gems'
 /** Number of gems picked from each pile of the bank. */
 export type Picks = number[]
 
+/** Marks a corrected position in the history of a physical game. */
+export const CORRECTION = 'correct'
+
 /** A card or deck chosen on the screen. */
 export interface Target {
   /** Text after "buy" or "reserve" in a move, e.g. "1/0", "2/deck" or "hand/1". */
@@ -22,7 +25,7 @@ export function takeMove(picks: Picks): string {
   return 'take ' + picks.map((count, gem) => LETTERS[gem].repeat(count)).join('')
 }
 
-function picksOf(move: string): Picks {
+export function picksOf(move: string): Picks {
   const letters = move.slice('take '.length)
   return GEMS.map((_, gem) => letters.split(LETTERS[gem]).length - 1)
 }

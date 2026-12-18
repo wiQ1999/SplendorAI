@@ -1,5 +1,6 @@
-import type { Card, Catalog, GameState, LogEntry, SeatKind } from './api'
-import { GEMS, LETTERS } from './gems'
+import type { Card, Catalog, Effect, GameState, Hint, LogEntry, SeatKind } from './api'
+import { LETTERS } from './gems'
+import { CORRECTION, picksOf } from './moves'
 
 /** Every visible text. To translate the app, provide another object of the type `Text`. */
 const english = {
@@ -28,6 +29,78 @@ const english = {
   playAgain: 'Play again',
   howToPlay: 'How to play',
   back: 'Back',
+
+  followTable: 'Follow a physical game',
+  followTableHint: 'Enter what happens on a real table and get suggestions on your turn.',
+  playerNumber: (seat: number) => `Player ${seat}`,
+  tableTitle: 'Your table',
+  tableOrder: 'In order of play, starting with the first player.',
+  thisIsMe: 'Me',
+  addNobles: (count: number) => `Add ${count} ${count === 1 ? 'noble' : 'nobles'}`,
+  chooseNobles: (count: number) => `Choose ${count} nobles`,
+  emptySlots: (count: number) =>
+    `${count} ${count === 1 ? 'slot is' : 'slots are'} empty. Leave one empty only if its deck has run out.`,
+  chooseCard: (tier: number, slot: number) => `Level ${tier}, card ${slot}`,
+  clearSlot: 'Clear slot',
+  alreadyStarted: 'The game has already started',
+  whoseTurn: 'Whose turn',
+  roundNumber: 'Round',
+  leftInBank: 'Left in the bank',
+  fewer: (token: string) => `One ${token} token fewer`,
+  more: (token: string) => `One ${token} token more`,
+  ownedCardsCount: (count: number) => `Bought cards: ${count}`,
+  addCard: '+ Card',
+  addUnknown: (tier: number) => `+ Unseen, level ${tier}`,
+  remove: (item: string) => `Remove: ${item}`,
+  pickOwned: (name: string) => `Cards bought by ${name}`,
+  pickReserved: (name: string) => `Card reserved by ${name}`,
+  receivedNobles: 'Received nobles',
+  cardColor: 'Card color',
+  done: 'Done',
+  close: 'Close',
+  startTable: 'Start following',
+  correct: 'Correct',
+  correctTitle: 'Correct the position',
+  saveCorrection: 'Save',
+  undo: 'Undo',
+  enterMove: (name: string) => `Enter the move of ${name}.`,
+  whichRevealed: 'Which card was revealed?',
+  whichBought: (name: string) => `Which reserved card does ${name} buy?`,
+  positionErrors: {
+    token_limit: 'A player has more than 10 tokens.',
+    token_supply: 'The players hold more tokens of one color than the game has.',
+    hand_limit: 'A player has more than 3 reserved cards.',
+    repeated_card: 'The same card is in two places.',
+    missing_card: 'A slot is empty although its deck still has cards.',
+    noble_count: 'The number of nobles does not match the number of players.',
+    unearned_noble: 'A player has a noble without the cards it requires.',
+  } as Record<string, string>,
+  otherPositionError: 'This position is not possible.',
+
+  suggest: 'Suggest moves',
+  level: (tier: number) => `Level ${tier}, costs`,
+  advising: 'Thinking…',
+  hints: 'Best moves',
+  hintsNote:
+    'The chance of winning is an estimate from simulated games. The points below a move are its effects, not the reasons of the bot.',
+  winChance: (percent: number) => `${percent}% to win`,
+  choices: {
+    take: (tokens: string) => `Take ${tokens}`,
+    buy: (card: string) => `Buy ${card}`,
+    reserve: (card: string) => `Reserve ${card}`,
+    return: (token: string) => `Return ${token}`,
+    noble: 'Receive this noble',
+    pass: 'Pass',
+  },
+  effects: {
+    finishes: 'Reaches 15 points and starts the final round',
+    points: (points: string) => `Gives ${points}`,
+    noble: 'Brings a noble (3 points)',
+    nobleProgress: (missing: number) =>
+      `Then ${missing} more ${missing === 1 ? 'card' : 'cards'} for a noble`,
+    unlocks: (card: string) => `Lets you afford ${card}`,
+    denies: (name: string) => `Takes a card that ${name} could buy now`,
+  },
 
   nobles: 'Nobles',
   cards: 'Cards',
@@ -126,6 +199,7 @@ const english = {
       `${/^[aeiou]/.test(bonus) ? 'an' : 'a'} ${bonus} card${points ? ` (${points})` : ''}`,
     noble: 'received a noble',
     passed: 'passed',
+    corrected: 'Position corrected',
     separator: ', ',
   },
 }
@@ -160,9 +234,7 @@ function describeAction(
   const letters = (letter: string) => tokenName(LETTERS.indexOf(letter))
   switch (action) {
     case 'take':
-      return text.log.took(
-        describeCounts(GEMS.map((_, gem) => target.split(LETTERS[gem]).length - 1)),
-      )
+      return text.log.took(describeCounts(picksOf(`take ${target}`)))
     case 'return':
       return text.log.returned(letters(target))
     case 'buy':
@@ -171,6 +243,8 @@ function describeAction(
       return text.log.reserved(describeTaken(card, target, catalog))
     case 'pass':
       return text.log.passed
+    case CORRECTION:
+      return text.log.corrected
     default:
       return ''
   }
@@ -195,4 +269,43 @@ export function describeResult(game: GameState): string {
   const names = winners.map((player) => player.name).join(', ')
   const headline = winners.length === 1 ? text.wins(names) : text.sharedWin(names)
   return `${headline} ${text.winnerScore(text.points(winners[0].points))}`
+}
+
+export function positionError(code: string): string {
+  return text.positionErrors[code] ?? text.otherPositionError
+}
+
+export function describeChoice({ move, card }: Hint, catalog: Catalog): string {
+  const [action, target = ''] = move.split(' ')
+  switch (action) {
+    case 'take':
+      return text.choices.take(describeCounts(picksOf(move)))
+    case 'buy':
+      return text.choices.buy(describeTaken(card, target, catalog))
+    case 'reserve':
+      return text.choices.reserve(describeTaken(card, target, catalog))
+    case 'return':
+      return text.choices.return(tokenName(LETTERS.indexOf(target)))
+    case 'noble':
+      return text.choices.noble
+    default:
+      return text.choices.pass
+  }
+}
+
+export function describeEffect(effect: Effect, game: GameState, catalog: Catalog): string {
+  switch (effect.kind) {
+    case 'finishes':
+      return text.effects.finishes
+    case 'points':
+      return text.effects.points(text.points(effect.amount ?? 0))
+    case 'noble':
+      return text.effects.noble
+    case 'noble_progress':
+      return text.effects.nobleProgress(effect.amount ?? 0)
+    case 'unlocks':
+      return text.effects.unlocks(describeTaken(effect.card, '', catalog))
+    case 'denies':
+      return text.effects.denies(game.players[effect.seat ?? 0].name)
+  }
 }

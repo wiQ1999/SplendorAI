@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, api, type Catalog, type GameState } from '../api'
+import { ApiError, api, type Catalog, type GameState, type Hint } from '../api'
 import { type Flight, flightsBetween } from '../flights'
-import { isSameTarget, NO_PICKS, pickGem, type Target } from '../moves'
+import { isSameTarget, NO_PICKS, picksOf, pickGem, type Target } from '../moves'
+import { positionOf } from '../position'
 import { text } from '../text'
 import { Actions } from './Actions'
 import { Bank } from './Bank'
 import { Board } from './Board'
+import { CardPicker } from './CardPicker'
 import { Flights } from './Flights'
+import { HintSheet } from './HintSheet'
 import { History } from './History'
 import { PlayerPanel } from './PlayerPanel'
+import { TableEditor } from './TableEditor'
 
 /** Pause before a bot moves, long enough to see where the previous move went. */
 const BOT_DELAY = 1100
@@ -27,6 +31,11 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const [busy, setBusy] = useState(false)
   const [offline, setOffline] = useState(false)
   const [flights, setFlights] = useState<Flight[]>([])
+  const [hints, setHints] = useState<Hint[] | null>(null)
+  const [advising, setAdvising] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
+  /** Reserved card of the current player that is being identified. */
+  const [identifying, setIdentifying] = useState<number | null>(null)
 
   const humanTurn = !game.is_over && game.players[game.current_player].kind === 'human'
   const active = humanTurn && game.phase === 'action' && !busy
@@ -64,9 +73,36 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
     return () => clearTimeout(timer)
   }, [game, humanTurn, offline, send])
 
-  const play = (move: string) => {
+  const play = (move: string, card?: number) => {
     clear()
-    void send(() => api.play(game, move))
+    setIdentifying(null)
+    void send(() => api.play(game, move, card))
+  }
+
+  const undo = () => {
+    clear()
+    void send(() => api.undo(game))
+  }
+
+  const advise = async () => {
+    setAdvising(true)
+    try {
+      setHints((await api.hints(game)).hints)
+    } catch {
+      setOffline(true)
+    }
+    setAdvising(false)
+  }
+
+  /** Marks the suggested move on the board, or plays it when there is nothing to mark. */
+  const follow = ({ move, card }: Hint) => {
+    setHints(null)
+    clear()
+    const [action, place = ''] = move.split(' ')
+    if (action === 'take') setPicks(picksOf(move))
+    else if (action === 'buy' || action === 'reserve') {
+      setTarget({ place, card, seat: place.startsWith('hand/') ? game.current_player : null })
+    } else play(move)
   }
 
   const toggleTarget = (next: Target) => {
@@ -79,12 +115,54 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
     setPicks(pickGem(picks, gem, game.legal_moves))
   }
 
+  if (correcting) {
+    return (
+      <TableEditor
+        catalog={catalog}
+        correcting
+        initial={{
+          names: game.players.map((player) => player.name),
+          advised: game.viewer ?? 0,
+          position: positionOf(game),
+        }}
+        onSubmit={async ({ position }) => {
+          onChange(await api.correct(game, position))
+          clear()
+          setFlights([])
+          setCorrecting(false)
+        }}
+        onCancel={() => setCorrecting(false)}
+      />
+    )
+  }
+
+  const mayAsk = humanTurn && game.viewer === game.current_player && game.phase !== 'reveal'
+  const tools = (
+    <>
+      {mayAsk && (
+        <button className="quiet" disabled={busy || advising} onClick={advise}>
+          {advising ? text.advising : text.suggest}
+        </button>
+      )}
+      {game.physical && (
+        <button className="quiet" disabled={busy || !game.can_undo} onClick={undo}>
+          {text.undo}
+        </button>
+      )}
+    </>
+  )
+
   return (
     <main className="game">
       <div className={`stage seats-${game.players.length}`}>
         <header className="bar">
           <h1>{text.title}</h1>
           <span>{text.round(game.round + 1)}</span>
+          {game.physical && (
+            <button className="quiet" onClick={() => setCorrecting(true)}>
+              {text.correct}
+            </button>
+          )}
           <button className="quiet" onClick={onLeave}>
             {text.newGame}
           </button>
@@ -103,6 +181,10 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
                 winner={(game.rewards?.[seat] ?? 0) > 0}
                 legalMoves={current ? legalMoves : []}
                 target={target}
+                canIdentify={(index) =>
+                  current && active && (game.purchase_options[index]?.length ?? 0) > 0
+                }
+                onIdentify={setIdentifying}
                 onTarget={toggleTarget}
                 onMove={play}
               />
@@ -140,6 +222,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
               onMove={play}
               onCancel={clear}
               onPlayAgain={onPlayAgain}
+              tools={tools}
             />
           )}
         </div>
@@ -147,6 +230,37 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
 
       <History game={game} catalog={catalog} />
       <Flights key={game.version} flights={flights} catalog={catalog} />
+
+      {game.reveal_options.length > 0 && (
+        <CardPicker
+          key={game.version}
+          title={text.whichRevealed}
+          options={game.reveal_options}
+          catalog={catalog}
+          delayed
+          cancelLabel={text.undo}
+          onPick={(card) => void send(() => api.reveal(game, card))}
+          onCancel={undo}
+        />
+      )}
+      {identifying !== null && (
+        <CardPicker
+          title={text.whichBought(game.players[game.current_player].name)}
+          options={game.purchase_options[identifying]}
+          catalog={catalog}
+          onPick={(card) => play(`buy hand/${identifying}`, card)}
+          onCancel={() => setIdentifying(null)}
+        />
+      )}
+      {hints && (
+        <HintSheet
+          hints={hints}
+          game={game}
+          catalog={catalog}
+          onChoose={follow}
+          onCancel={() => setHints(null)}
+        />
+      )}
     </main>
   )
 }

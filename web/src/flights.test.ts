@@ -16,6 +16,7 @@ const player = (change: Partial<Player> = {}): Player => ({
 
 const state = (seat: Player, ...log: Partial<LogEntry>[]): GameState => ({
   id: 'x',
+  physical: false,
   version: log.length,
   phase: 'action',
   round: 0,
@@ -30,6 +31,9 @@ const state = (seat: Player, ...log: Partial<LogEntry>[]): GameState => ({
   legal_moves: [],
   log: log.map((entry) => ({ round: 0, seat: 0, move: '', card: null, noble: null, ...entry })),
   rewards: null,
+  can_undo: false,
+  reveal_options: [],
+  purchase_options: [],
 })
 
 describe('flights', () => {
@@ -57,7 +61,7 @@ describe('flights', () => {
   it('shows only the back of a blind reservation', () => {
     const [flight] = flightsBetween(
       state(player()),
-      state(player({ reserved: [{ tier: 3, card: null }] }), { move: 'reserve 3/deck' }),
+      state(player({ reserved: [{ tier: 3, card: null, hidden: true }] }), { move: 'reserve 3/deck' }),
     )
     expect(flight).toEqual({
       from: 'table-3/deck',

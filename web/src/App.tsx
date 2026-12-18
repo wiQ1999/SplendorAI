@@ -3,9 +3,19 @@ import { ApiError, api, type Catalog, type GameState, type Seat } from './api'
 import { GameScreen } from './components/GameScreen'
 import { RulesScreen } from './components/RulesScreen'
 import { SetupScreen } from './components/SetupScreen'
+import { type Table, TableEditor } from './components/TableEditor'
+import { emptyPosition } from './position'
 import { text } from './text'
 
 const RULES = 'rules'
+const NEW_TABLE = 'table'
+const SCREENS = [RULES, NEW_TABLE]
+
+const newTable = (): Table => ({
+  names: [text.you, ...[2, 3, 4].map(text.playerNumber)],
+  advised: 0,
+  position: emptyPosition(2),
+})
 
 /** The address names a screen or a game, so a reload or another device opens the same one. */
 const pageFromAddress = () => location.hash.slice(1)
@@ -16,7 +26,7 @@ export function App() {
   const [page, setPage] = useState(pageFromAddress)
   const [error, setError] = useState<string | null>(null)
 
-  const gameId = page === RULES ? '' : page
+  const gameId = SCREENS.includes(page) ? '' : page
 
   const load = useCallback(() => {
     const position = gameId ? api.game(gameId) : null
@@ -51,13 +61,16 @@ export function App() {
     load()
   }
 
+  const enter = (created: GameState) => {
+    setGame(created)
+    setPage(created.id)
+    location.hash = created.id
+  }
+
   const start = async (seats: Seat[]) => {
     setError(null)
     try {
-      const created = await api.createGame(seats)
-      setGame(created)
-      setPage(created.id)
-      location.hash = created.id
+      enter(await api.createGame(seats))
     } catch {
       setError(text.connectionLost)
     }
@@ -76,8 +89,28 @@ export function App() {
       </main>
     )
   }
+  if (page === NEW_TABLE) {
+    return (
+      <TableEditor
+        catalog={catalog}
+        correcting={false}
+        initial={newTable()}
+        onSubmit={async ({ names, advised, position }) =>
+          enter(await api.createTable(names, advised, position))
+        }
+        onCancel={() => open('')}
+      />
+    )
+  }
   if (!shown) {
-    return <SetupScreen error={error} onStart={start} onRules={() => open(RULES)} />
+    return (
+      <SetupScreen
+        error={error}
+        onStart={start}
+        onTable={() => open(NEW_TABLE)}
+        onRules={() => open(RULES)}
+      />
+    )
   }
   return (
     <GameScreen
@@ -85,7 +118,11 @@ export function App() {
       game={shown}
       catalog={catalog}
       onChange={setGame}
-      onPlayAgain={() => start(shown.players.map(({ name, kind }) => ({ name, kind })))}
+      onPlayAgain={() =>
+        shown.physical
+          ? open(NEW_TABLE)
+          : start(shown.players.map(({ name, kind }) => ({ name, kind })))
+      }
       onLeave={() => open('')}
     />
   )

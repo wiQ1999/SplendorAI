@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Catalog, GameState } from '../api'
 import { MAX_TOKENS } from '../gems'
 import { type Picks, type Target, takeMove } from '../moves'
@@ -13,11 +14,13 @@ interface Props {
   onMove: (move: string) => void
   onCancel: () => void
   onPlayAgain: () => void
+  /** Buttons available whenever nothing is selected. */
+  tools: ReactNode
 }
 
 /** Tells the current player what to do and confirms the selected move. */
 export function Actions(props: Props) {
-  const { game, catalog, picks, target, active, onMove, onCancel, onPlayAgain } = props
+  const { game, catalog, picks, target, active, onMove, onCancel, onPlayAgain, tools } = props
   const current = game.players[game.current_player]
   const isLegal = (move: string) => game.legal_moves.includes(move)
 
@@ -70,22 +73,32 @@ export function Actions(props: Props) {
           <button className="primary" onClick={onPlayAgain}>
             {text.playAgain}
           </button>
+          {tools}
         </div>
       </>
     )
   }
-  if (current.kind !== 'human') return <p>{text.thinking(current.name)}</p>
+  const prompt = (message: string) => (
+    <>
+      <p>{message}</p>
+      <div className="buttons">{tools}</div>
+    </>
+  )
+  if (current.kind !== 'human') return prompt(text.thinking(current.name))
   if (game.phase === 'return_tokens') {
     const held = current.tokens.reduce((sum, count) => sum + count, 0)
-    return <p>{text.returnTokens(current.name, held - MAX_TOKENS)}</p>
+    return prompt(text.returnTokens(current.name, held - MAX_TOKENS))
   }
-  if (game.phase === 'choose_noble') return <p>{text.chooseNoble}</p>
+  if (game.phase === 'choose_noble') return prompt(text.chooseNoble)
 
   if (isLegal('pass')) {
     return (
       <>
         <p>{text.noAction}</p>
-        <div className="buttons">{confirm(text.pass, 'pass')}</div>
+        <div className="buttons">
+          {confirm(text.pass, 'pass')}
+          {tools}
+        </div>
       </>
     )
   }
@@ -103,5 +116,8 @@ export function Actions(props: Props) {
     )
   }
 
-  return <p>{text.yourTurn(current.name)}</p>
+  const advised = game.viewer === game.current_player
+  return prompt(
+    game.physical && !advised ? text.enterMove(current.name) : text.yourTurn(current.name),
+  )
 }
