@@ -1,0 +1,21 @@
+"""Numbers that the networks use for the parts of the game."""
+
+CARDS = 90
+BACKS = 3
+NOBLES = 10
+TOKENS = 6
+TALLEST_STACK = 7
+SUPPLY = {2: 4, 3: 5, 4: 7}
+"""Tokens of each gem in play, by the number of players."""
+GOLD_SUPPLY = 5
+
+# What the detector finds.
+CARD = 0
+NOBLE = 1
+FIRST_TOKEN = 2
+KINDS = FIRST_TOKEN + TOKENS
+
+# What the reader tells apart: cards, backs of the three decks and nobles.
+FIRST_BACK = CARDS
+FIRST_NOBLE = FIRST_BACK + BACKS
+FACES = FIRST_NOBLE + NOBLES
