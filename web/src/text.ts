@@ -9,14 +9,24 @@ const english = {
   kinds: {
     human: 'Human',
     random: 'Random bot (very easy)',
-    greedy: 'Greedy bot (medium)',
-    mcts: 'MCTS bot (strong)',
+    greedy: 'Greedy bot (easy)',
+    evolved: 'Evolved bot (medium)',
+    trees: 'Trees bot (medium)',
+    imitation: 'Imitation bot (hard)',
+    ppo: 'PPO bot (hard)',
+    mcts: 'MCTS bot (hard)',
+    alphazero: 'AlphaZero bot (very hard)',
   } satisfies Record<SeatKind, string>,
   kindNames: {
     human: 'Player',
     random: 'Random',
     greedy: 'Greedy',
+    evolved: 'Evolved',
+    trees: 'Trees',
+    imitation: 'Imitation',
+    ppo: 'PPO',
     mcts: 'MCTS',
+    alphazero: 'AlphaZero',
   } satisfies Record<SeatKind, string>,
   you: 'You',
 
@@ -82,7 +92,7 @@ const english = {
   advising: 'Thinking…',
   hints: 'Best moves',
   hintsNote:
-    'The chance of winning is an estimate from simulated games. The points below a move are its effects, not the reasons of the bot.',
+    'The chance of winning is an estimate of the strongest bot. The points below a move are its effects, not the reasons of the bot.',
   winChance: (percent: number) => `${percent}% to win`,
   choices: {
     take: (tokens: string) => `Take ${tokens}`,

@@ -1,4 +1,14 @@
-export type SeatKind = 'human' | 'random' | 'greedy' | 'mcts'
+export type BotKind =
+  | 'random'
+  | 'greedy'
+  | 'evolved'
+  | 'trees'
+  | 'imitation'
+  | 'ppo'
+  | 'mcts'
+  | 'alphazero'
+
+export type SeatKind = 'human' | BotKind
 
 export interface Seat {
   name: string
@@ -20,6 +30,8 @@ export interface Noble {
 export interface Catalog {
   cards: Card[]
   nobles: Noble[]
+  /** Bots that can be chosen, because their models are present. */
+  bots: BotKind[]
 }
 
 export interface Reserved {

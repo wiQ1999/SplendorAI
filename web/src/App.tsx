@@ -105,6 +105,7 @@ export function App() {
   if (!shown) {
     return (
       <SetupScreen
+        bots={catalog.bots}
         error={error}
         onStart={start}
         onTable={() => open(NEW_TABLE)}

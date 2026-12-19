@@ -1,27 +1,29 @@
 import { type FormEvent, useState } from 'react'
-import type { Seat, SeatKind } from '../api'
+import type { BotKind, Seat, SeatKind } from '../api'
 import { text } from '../text'
 
-const KINDS: SeatKind[] = ['human', 'random', 'greedy', 'mcts']
 const COUNTS = [2, 3, 4]
 
-const DEFAULT_SEATS: Seat[] = [
-  { name: text.you, kind: 'human' },
-  { name: text.kindNames.mcts, kind: 'mcts' },
-  { name: text.kindNames.greedy, kind: 'greedy' },
-  { name: text.kindNames.random, kind: 'random' },
-]
+/** A person against the strongest bots. `bots` are ordered from the weakest. */
+function defaultSeats(bots: BotKind[]): Seat[] {
+  const opponents = bots.toReversed().slice(0, 3)
+  return [
+    { name: text.you, kind: 'human' },
+    ...opponents.map((kind) => ({ name: text.kindNames[kind], kind })),
+  ]
+}
 
 interface Props {
+  bots: BotKind[]
   error: string | null
   onStart: (seats: Seat[]) => Promise<void>
   onTable: () => void
   onRules: () => void
 }
 
-export function SetupScreen({ error, onStart, onTable, onRules }: Props) {
+export function SetupScreen({ bots, error, onStart, onTable, onRules }: Props) {
   const [count, setCount] = useState(2)
-  const [seats, setSeats] = useState(DEFAULT_SEATS)
+  const [seats, setSeats] = useState(() => defaultSeats(bots))
   const [starting, setStarting] = useState(false)
 
   const update = (index: number, change: Partial<Seat>) =>
@@ -85,7 +87,7 @@ export function SetupScreen({ error, onStart, onTable, onRules }: Props) {
                 value={seat.kind}
                 onChange={(event) => changeKind(index, event.target.value as SeatKind)}
               >
-                {KINDS.map((kind) => (
+                {(['human', ...bots] as const).map((kind) => (
                   <option key={kind} value={kind}>
                     {text.kinds[kind]}
                   </option>

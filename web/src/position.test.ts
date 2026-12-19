@@ -13,6 +13,7 @@ const card = (tier: number, bonus: number) => ({ tier, bonus, points: 0, cost: [
 const catalog: Catalog = {
   cards: [card(1, 0), card(1, 0), card(1, 1), card(2, 0)],
   nobles: [{ points: 3, requirement: [2, 0, 0, 0, 0] }],
+  bots: [],
 }
 
 describe('position', () => {
