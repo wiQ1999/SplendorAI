@@ -1,5 +1,6 @@
 //! Compares bots and prepares training data. Run `lab help` for the list of commands.
 
+mod catalog;
 mod evolve;
 mod match_play;
 mod positions;
@@ -21,6 +22,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Prints the cards and nobles of the game
+    Catalog,
     Tournament(tournament::Options),
     Evolve(evolve::Options),
     SelfPlay(self_play::Options),
@@ -30,6 +33,10 @@ enum Command {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     match Cli::parse().command {
+        Command::Catalog => {
+            catalog::run();
+            Ok(())
+        }
         Command::Tournament(options) => tournament::run(&options),
         Command::Evolve(options) => {
             evolve::run(&options);
