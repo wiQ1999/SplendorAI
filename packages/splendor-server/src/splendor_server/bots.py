@@ -1,0 +1,69 @@
+"""Creates the bots that people can choose in the app."""
+
+import os
+import secrets
+from functools import cache
+from pathlib import Path
+
+from splendor_engine import Bot
+
+from splendor_server.schemas import BotKind
+
+MODELS = Path(__file__).parents[4] / "models"
+MOVE_MILLISECONDS = 1500
+HINT_MILLISECONDS = 2000
+SEARCH_THREADS = max(1, (os.cpu_count() or 2) // 2)
+ALL_KINDS: list[BotKind] = [
+    "random",
+    "greedy",
+    "evolved",
+    "trees",
+    "imitation",
+    "ppo",
+    "mcts",
+    "alphazero",
+]
+
+
+def create_bot(kind: BotKind, milliseconds: int = MOVE_MILLISECONDS) -> Bot:
+    """Raises `ValueError` if the model of the bot is missing."""
+    seed = secrets.randbits(64)
+    match kind:
+        case "random":
+            return Bot.random(seed)
+        case "greedy":
+            return Bot.greedy(seed)
+        case "evolved":
+            return Bot.evolved(seed)
+        case "mcts":
+            return Bot.mcts(milliseconds, SEARCH_THREADS, seed)
+        case "trees":
+            return Bot.trees(_model(kind), seed)
+        case "imitation" | "ppo":
+            return Bot.policy(_model(kind), seed)
+        case "alphazero":
+            return Bot.search(_model(kind), milliseconds, SEARCH_THREADS, seed)
+
+
+@cache
+def available_kinds() -> list[BotKind]:
+    """Bots whose models are present, from the weakest approach to the strongest."""
+    return [kind for kind in ALL_KINDS if _is_available(kind)]
+
+
+def create_adviser() -> Bot:
+    """The strongest available bot."""
+    is_trained = "alphazero" in available_kinds()
+    return create_bot("alphazero" if is_trained else "mcts", HINT_MILLISECONDS)
+
+
+def _is_available(kind: BotKind) -> bool:
+    try:
+        create_bot(kind)
+    except ValueError:
+        return False
+    return True
+
+
+def _model(kind: BotKind) -> Path:
+    return MODELS / f"{kind}.safetensors"

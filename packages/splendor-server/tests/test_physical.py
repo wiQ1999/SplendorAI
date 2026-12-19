@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from splendor_server import session
+from splendor_server import bots
 from splendor_server.app import create_app
 from splendor_server.schemas import GameState, Hints
 
@@ -15,7 +15,7 @@ TABLE = [[0, 1, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]]
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setattr(session, "HINT_MILLISECONDS", 50)
+    monkeypatch.setattr(bots, "HINT_MILLISECONDS", 50)
     return TestClient(create_app(tmp_path))
 
 

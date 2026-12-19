@@ -2,7 +2,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-type SeatKind = Literal["human", "random", "greedy", "mcts"]
+type BotKind = Literal[
+    "random", "greedy", "evolved", "trees", "imitation", "ppo", "mcts", "alphazero"
+]
+type SeatKind = Literal["human"] | BotKind
 type Phase = Literal[
     "action", "reveal", "return_tokens", "choose_noble", "finished", "stalemate"
 ]
@@ -58,6 +61,8 @@ class NobleInfo(BaseModel):
 class Catalog(BaseModel):
     cards: list[CardInfo]
     nobles: list[NobleInfo]
+    bots: list[BotKind]
+    """Bots that can be chosen, because their models are present."""
 
 
 class ReservedCard(BaseModel):

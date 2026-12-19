@@ -2,10 +2,9 @@ import secrets
 
 from splendor_engine import Bot, Game
 
-from splendor_server.schemas import GameState, Seat, SeatKind
-from splendor_server.session import SEARCH_THREADS, GameSession, WrongTurnError
-
-MCTS_MILLISECONDS = 1500
+from splendor_server.bots import create_bot
+from splendor_server.schemas import GameState, Seat
+from splendor_server.session import GameSession, WrongTurnError
 
 
 class VirtualGame(GameSession):
@@ -13,7 +12,9 @@ class VirtualGame(GameSession):
 
     def __init__(self, seats: list[Seat]) -> None:
         super().__init__(seats, Game(len(seats), secrets.randbits(64)))
-        self._bots = [_create_bot(seat.kind) for seat in seats]
+        self._bots = [
+            None if seat.kind == "human" else create_bot(seat.kind) for seat in seats
+        ]
 
     def play_human(self, move: str, version: int) -> GameState:
         with self._lock:
@@ -52,16 +53,3 @@ class VirtualGame(GameSession):
             return humans[0]
         current = self._game.current_player
         return current if current in humans else None
-
-
-def _create_bot(kind: SeatKind) -> Bot | None:
-    seed = secrets.randbits(64)
-    match kind:
-        case "human":
-            return None
-        case "random":
-            return Bot.random(seed)
-        case "greedy":
-            return Bot.greedy(seed)
-        case "mcts":
-            return Bot.mcts(MCTS_MILLISECONDS, SEARCH_THREADS, seed)

@@ -1,10 +1,10 @@
-import os
 import secrets
 from abc import ABC, abstractmethod
 from threading import Lock
 
-from splendor_engine import Bot, Game, effects
+from splendor_engine import Game, effects
 
+from splendor_server.bots import create_adviser
 from splendor_server.schemas import (
     GameState,
     Hint,
@@ -17,8 +17,6 @@ from splendor_server.schemas import (
 )
 
 HINT_COUNT = 3
-HINT_MILLISECONDS = 2000
-SEARCH_THREADS = max(1, (os.cpu_count() or 2) // 2)
 NOBODY = 4
 
 
@@ -40,9 +38,7 @@ class GameSession(ABC):
         self._log: list[LogEntry] = []
         self._version = 0
         self._lock = Lock()
-        self._adviser = Bot.mcts(
-            HINT_MILLISECONDS, SEARCH_THREADS, secrets.randbits(64)
-        )
+        self._adviser = create_adviser()
 
     def state(self) -> GameState:
         with self._lock:

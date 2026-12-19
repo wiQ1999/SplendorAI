@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from splendor_engine import CARDS, NOBLES
 
+from splendor_server.bots import available_kinds
 from splendor_server.physical import PhysicalGame
 from splendor_server.schemas import (
     CardInfo,
@@ -78,7 +79,7 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
             for c in CARDS
         ]
         nobles = [NobleInfo(points=n.points, requirement=n.requirement) for n in NOBLES]
-        return Catalog(cards=cards, nobles=nobles)
+        return Catalog(cards=cards, nobles=nobles, bots=available_kinds())
 
     def create_game(new_game: NewGame) -> GameState:
         return add(VirtualGame(new_game.seats))
