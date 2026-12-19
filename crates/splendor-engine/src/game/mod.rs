@@ -125,6 +125,11 @@ impl Game {
         self.phase
     }
 
+    /// Whether a player has enough points, so the game ends with this round.
+    pub fn is_last_round(&self) -> bool {
+        self.last_round
+    }
+
     pub fn is_over(&self) -> bool {
         matches!(self.phase, Phase::Finished | Phase::Stalemate)
     }
