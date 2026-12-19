@@ -59,6 +59,7 @@ def test_only_own_blind_reservation_is_revealed(client: TestClient) -> None:
     state = send(client, state, "moves", move="reserve 2/deck")
     assert state.phase == "reveal"
     state = send(client, state, "reveal", card=50)
+    assert state.log[-1].card == 50
     assert state.players[0].reserved[0].card == 50
 
     state = send(client, state, "moves", move="reserve 1/deck")

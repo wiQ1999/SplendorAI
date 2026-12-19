@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from splendor_engine import Game
 
 from splendor_server.schemas import GameState, LogEntry, NewTable, Position, Seat
-from splendor_server.session import GameSession, WrongTurnError
+from splendor_server.session import GameSession, WrongTurnError, is_blind
 
 CORRECTION = "correct"
 
@@ -35,8 +35,7 @@ class PhysicalGame(GameSession):
             self._nobles_before = len(self._game.players[seat].nobles)
             self._log_move(move, self._card_named_in(move))
             self._game.record(move)
-            is_blind = move.endswith("/deck")
-            if is_blind and seat != self._advised:
+            if is_blind(move) and seat != self._advised:
                 self._game.reveal(None)
             self._log_new_noble(self._nobles_before)
         return self.state()
@@ -44,6 +43,8 @@ class PhysicalGame(GameSession):
     def reveal(self, card: int, version: int) -> GameState:
         with self._change(version):
             self._game.reveal(card)
+            if is_blind(self._log[-1].move):
+                self._log_drawn_card()
             self._log_new_noble(self._nobles_before)
         return self.state()
 

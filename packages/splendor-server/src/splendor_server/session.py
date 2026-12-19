@@ -20,6 +20,10 @@ HINT_COUNT = 3
 NOBODY = 4
 
 
+def is_blind(move: str) -> bool:
+    return move.startswith("reserve") and move.endswith("/deck")
+
+
 class StaleVersionError(Exception):
     """The position changed since the client last saw it."""
 
@@ -97,6 +101,20 @@ class GameSession(ABC):
         if len(nobles) > nobles_before:
             self._log[-1] = entry.model_copy(update={"noble": nobles[-1]})
 
+    def _log_drawn_card(self) -> None:
+        """Completes the entry of a card reserved from a deck, once it is known."""
+        entry = self._log[-1]
+        card = self._game.players[entry.seat].reserved[-1].card
+        self._log[-1] = entry.model_copy(update={"card": card})
+
+    def _visible_log(self, viewer: int | None) -> list[LogEntry]:
+        return [
+            entry.model_copy(update={"card": None})
+            if is_blind(entry.move) and entry.seat != viewer
+            else entry
+            for entry in self._log
+        ]
+
     def _card_named_in(self, move: str) -> int | None:
         """The card named by a legal move, unless opponents cannot see it."""
         match move.replace("/", " ").split():
@@ -144,7 +162,7 @@ class GameSession(ABC):
             nobles=view.nobles,
             players=players,
             legal_moves=self._legal_moves(),
-            log=self._log,
+            log=self._visible_log(viewer),
             rewards=view.rewards(),
             can_undo=False,
             reveal_options=[],

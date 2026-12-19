@@ -4,7 +4,7 @@ from splendor_engine import Bot, Game
 
 from splendor_server.bots import create_bot
 from splendor_server.schemas import GameState, Seat
-from splendor_server.session import GameSession, WrongTurnError
+from splendor_server.session import GameSession, WrongTurnError, is_blind
 
 
 class VirtualGame(GameSession):
@@ -38,6 +38,8 @@ class VirtualGame(GameSession):
         self._log_move(move, self._card_named_in(move))
         self._game.play(move)
         self._log_new_noble(nobles)
+        if is_blind(move):
+            self._log_drawn_card()
         self._version += 1
         return self._state()
 

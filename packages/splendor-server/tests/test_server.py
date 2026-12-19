@@ -82,6 +82,7 @@ def test_blind_reservation_is_hidden_from_other_humans(client: TestClient) -> No
     state = post(client, state, "take DSE")
     assert state.viewer == 0
     assert state.players[0].reserved[0].card is not None
+    assert state.log[0].card == state.players[0].reserved[0].card
 
 
 def test_single_human_always_sees_own_hand(client: TestClient) -> None:
