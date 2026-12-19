@@ -1,0 +1,19 @@
+[package]
+name = "splendor-lab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "lab"
+path = "src/main.rs"
+
+[dependencies]
+splendor-bots = { path = "../splendor-bots" }
+splendor-engine = { path = "../splendor-engine" }
+rand = { version = "0.10.5", default-features = false, features = ["alloc"] }
+rand_distr = "0.6"
+rand_pcg = "0.10.3"
+clap = { version = "4.6.10", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
