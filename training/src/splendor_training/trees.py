@@ -54,9 +54,7 @@ def train(settings: Settings, folder: Path, result: Path) -> None:
         if not model.exists():
             names = _play(run, settings, generation, players)
             paths = [run.samples_path(i) for i in range(1, generation + 1)]
-            rows = [np.fromfile(path, dtype="<f4") for path in paths]
-            values = np.concatenate(rows).reshape(-1, len(names) + 1)
-            booster, report = _fit(settings, values, names)
+            booster, report = _fit(settings, paths, names)
             _export(booster, model)
             (folder / f"importance-{generation}.json").write_text(
                 json.dumps(_importance(booster, names), indent=2) + "\n"
@@ -90,21 +88,37 @@ def _play(
     return names.split(",")
 
 
+def _load(paths: list[Path], width: int) -> tuple[NDArray[np.float32], ...]:
+    """Features and rewards. Fills the result in place, as it can take several GB."""
+    files = [np.memmap(p, dtype="<f4", mode="r").reshape(-1, width + 1) for p in paths]
+    count = sum(len(file) for file in files)
+    features = np.empty((count, width), dtype=np.float32)
+    rewards = np.empty(count, dtype=np.float32)
+    start = 0
+    for file in files:
+        end = start + len(file)
+        features[start:end] = file[:, :-1]
+        rewards[start:end] = file[:, -1]
+        start = end
+    return features, rewards
+
+
 def _fit(
-    settings: Settings, values: NDArray[np.float32], names: list[str]
+    settings: Settings, paths: list[Path], names: list[str]
 ) -> tuple[lightgbm.Booster, dict[str, float]]:
+    features, rewards = _load(paths, len(names))
+    count = len(rewards)
     # Whole games are held out, because positions of one game resemble each other.
     # The newest games come last, and they show the play that the trees have to judge.
-    edge = len(values) - len(values) // 20
-    features, rewards = values[:, :-1], values[:, -1]
-    training = lightgbm.Dataset(features[:edge], rewards[:edge], feature_name=names)
-    check = lightgbm.Dataset(features[edge:], rewards[edge:], reference=training)
+    edge = count - count // 20
     options = {
         # Rewards are shares of a win, which this loss accepts.
         "objective": "cross_entropy",
         "learning_rate": settings.learning_rate,
         "num_leaves": settings.leaves,
         "min_data_in_leaf": 200,
+        # Most features are small counts, so finer bins would only slow training down.
+        "max_bin": 63,
         "feature_fraction": 0.7,
         "bagging_fraction": 0.7,
         "bagging_freq": 1,
@@ -112,6 +126,15 @@ def _fit(
         "verbosity": -1,
         "seed": 1,
     }
+    parameters = {"max_bin": options["max_bin"], "verbosity": -1}
+    training = lightgbm.Dataset(
+        features[:edge], rewards[:edge], feature_name=names, params=parameters
+    )
+    check = lightgbm.Dataset(features[edge:], rewards[edge:], reference=training)
+    training.construct()
+    check.construct()
+    del features
+
     losses: dict[str, dict[str, list[float]]] = {}
     booster = lightgbm.train(
         options,
@@ -122,7 +145,7 @@ def _fit(
         callbacks=[lightgbm.record_evaluation(losses)],
     )
     loss = losses["held_out"]["cross_entropy"][-1]
-    return booster, {"held_out_loss": loss, "samples": len(values)}
+    return booster, {"held_out_loss": loss, "samples": count}
 
 
 def _export(booster: lightgbm.Booster, path: Path) -> None:
