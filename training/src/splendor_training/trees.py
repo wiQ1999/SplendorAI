@@ -1,7 +1,7 @@
 """Gradient-boosted trees that predict the winner after every move.
 
-The first trees learn from games of the evolved heuristic. Later ones learn from games
-of the previous trees, so each round improves on the play that it has seen.
+The first trees learn from games of other bots. Later ones also learn from games in
+which the earlier trees take some seats, so they see how their own choices end.
 """
 
 import json
@@ -20,9 +20,12 @@ from splendor_training.run import Run
 
 @dataclass(frozen=True)
 class Settings:
-    rounds: int = 5
-    games: int = 60_000
-    trees: int = 300
+    teachers: str = "evolved"
+    """Bots whose games are worth learning from, separated by spaces."""
+    rounds: int = 4
+    games: int = 40_000
+    """New games in every round; the games of earlier rounds are kept."""
+    trees: int = 500
     leaves: int = 63
     learning_rate: float = 0.08
     random_share: float = 0.05
@@ -45,11 +48,14 @@ class Tree(TypedDict):
 
 def train(settings: Settings, folder: Path, result: Path) -> None:
     run = Run(folder)
-    players = ["evolved"]
+    players = settings.teachers.split()
     for generation in range(1, settings.rounds + 1):
         model = folder / f"trees-{generation}.safetensors"
         if not model.exists():
-            values, names = _play(run, settings, generation, players)
+            names = _play(run, settings, generation, players)
+            paths = [run.samples_path(i) for i in range(1, generation + 1)]
+            rows = [np.fromfile(path, dtype="<f4") for path in paths]
+            values = np.concatenate(rows).reshape(-1, len(names) + 1)
             booster, report = _fit(settings, values, names)
             _export(booster, model)
             (folder / f"importance-{generation}.json").write_text(
@@ -59,34 +65,40 @@ def train(settings: Settings, folder: Path, result: Path) -> None:
                 rate = lab.win_rate(f"trees,{model}", "evolved", count, 1000, seed=7)
                 report[f"wins_{count}p"] = rate
             run.report(generation, report)
-        players = [f"trees,{model}", f"trees,{model}", "evolved"]
+        # The trees take about half of the seats.
+        players = settings.teachers.split()
+        players += [f"trees,{model}"] * len(players)
         result.write_bytes(model.read_bytes())
 
 
 def _play(
     run: Run, settings: Settings, generation: int, players: list[str]
-) -> tuple[NDArray[np.float32], list[str]]:
+) -> list[str]:
+    """Saves described positions and returns the names of their features."""
     path = run.samples_path(generation)
+    names_path = path.with_suffix(".names")
+    if names_path.exists():
+        return names_path.read_text().split(",")
     bots = [part for player in players for part in ("--bot", player)]
     output = lab.run(
         "positions", *bots, "--games", settings.games,
         "--random-share", settings.random_share,
         "--seed", generation * 10_000_000, "--out", path,
     )  # fmt: skip
-    names = output.splitlines()[-1].split(",")
-    values = np.fromfile(path, dtype="<f4").reshape(-1, len(names) + 1)
-    path.unlink()
-    return values, names
+    names = output.splitlines()[-1]
+    names_path.write_text(names)
+    return names.split(",")
 
 
 def _fit(
     settings: Settings, values: NDArray[np.float32], names: list[str]
 ) -> tuple[lightgbm.Booster, dict[str, float]]:
     # Whole games are held out, because positions of one game resemble each other.
-    edge = len(values) // 20
+    # The newest games come last, and they show the play that the trees have to judge.
+    edge = len(values) - len(values) // 20
     features, rewards = values[:, :-1], values[:, -1]
-    training = lightgbm.Dataset(features[edge:], rewards[edge:], feature_name=names)
-    check = lightgbm.Dataset(features[:edge], rewards[:edge], reference=training)
+    training = lightgbm.Dataset(features[:edge], rewards[:edge], feature_name=names)
+    check = lightgbm.Dataset(features[edge:], rewards[edge:], reference=training)
     options = {
         # Rewards are shares of a win, which this loss accepts.
         "objective": "cross_entropy",
