@@ -35,6 +35,27 @@ export interface Catalog {
   nobles: Noble[]
   /** Bots that can be chosen, because their models are present. */
   bots: BotKind[]
+  /** Whether the server has the networks that read photos. */
+  reads_photos: boolean
+}
+
+/** Something recognised in a photo. */
+export interface PhotoPart {
+  kind: 'card' | 'back' | 'noble' | 'token'
+  /** Card, tier of a back, noble or color of tokens. */
+  id: number
+  /** Tokens in the stack. */
+  count: number
+  certainty: number
+  /** In pixels of the photo. */
+  corners: [number, number][]
+}
+
+export interface PhotoReading {
+  width: number
+  height: number
+  parts: PhotoPart[]
+  table: (number | null)[][]
 }
 
 export interface Reserved {
@@ -127,8 +148,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, body?: object, method = 'POST'): Promise<T> {
   const options = body && {
     method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: { 'Content-Type': body instanceof Blob ? body.type : 'application/json' },
+    body: body instanceof Blob ? body : JSON.stringify(body),
   }
   const response = await fetch(`/api${path}`, options)
   if (!response.ok) {
@@ -158,6 +179,7 @@ export const api = {
     ),
   hints: (game: GameState) =>
     request<{ hints: Hint[] }>(`/games/${game.id}/hints`, { version: game.version }),
+  readPhoto: (photo: Blob) => request<PhotoReading>('/photos', photo),
   playBot: (game: GameState) =>
     request<GameState>(`/games/${game.id}/bot-moves`, { version: game.version }),
 }

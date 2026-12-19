@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import type { Catalog, PlayerPosition, Position } from '../api'
+import type { Catalog, PhotoReading, PlayerPosition, Position } from '../api'
 import { TOKENS } from '../gems'
 import { earnedNobles, freeCards } from '../position'
 import { describeCard, text, tokenName } from '../text'
 import { CardPicker } from './CardPicker'
 import { CardView, NobleView } from './CardView'
+import { PhotoInput } from './PhotoInput'
 import { Chip } from './Token'
 
 const MAX_RESERVED = 3
@@ -18,10 +19,19 @@ interface Props {
   onChange: (player: PlayerPosition) => void
   /** Moves a noble between the table and the player. */
   onNoble: (noble: number) => void
+  onPhoto: (reading: PhotoReading) => void
 }
 
 /** Tokens, cards and nobles of one player in a game that has already started. */
-export function PlayerEditor({ name, player, position, catalog, onChange, onNoble }: Props) {
+export function PlayerEditor({
+  name,
+  player,
+  position,
+  catalog,
+  onChange,
+  onNoble,
+  onPhoto,
+}: Props) {
   const [adding, setAdding] = useState<'cards' | 'reserved' | null>(null)
 
   const changeToken = (token: number, by: number) =>
@@ -45,6 +55,10 @@ export function PlayerEditor({ name, player, position, catalog, onChange, onNobl
   return (
     <section className="player-editor">
       <h3>{name}</h3>
+
+      {catalog.reads_photos && (
+        <PhotoInput catalog={catalog} advice={text.photo.player} onUse={onPhoto} />
+      )}
 
       <div className="steppers">
         {TOKENS.map((token, index) => (

@@ -164,6 +164,29 @@ const english = {
 
   loading: 'Loading…',
   gameNotFound: 'This game no longer exists.',
+  photo: {
+    choose: 'Read from a photo',
+    reading: 'Reading the photo…',
+    table:
+      'Show all cards, nobles and the bank, with nothing cut off. Hold the camera at an angle, so that stacks can be counted.',
+    player: 'Show the tokens, nobles and cards of this player. Cards must not cover each other.',
+    check: 'Check the reading',
+    found: (count: number, uncertain: number) =>
+      uncertain === 0
+        ? `Recognised: ${count}. You can still change everything.`
+        : `Recognised: ${count}, of which uncertain: ${uncertain}, marked with a dashed line. You can still change everything.`,
+    nothing: 'Nothing was recognised. Try more light or a closer photo.',
+    use: 'Use this reading',
+    bankDiffers: 'The bank in the photo does not match the tokens of the players:',
+    bankDifference: (token: string, seen: number, expected: number) =>
+      `${token}: ${seen} in the photo, ${expected} expected`,
+    errors: {
+      photo_format: 'This file cannot be opened. Choose a JPEG or PNG photo.',
+      photo_size: 'The photo is too large.',
+    } as Record<string, string>,
+    otherError: 'The photo could not be read.',
+  },
+
   connectionLost: 'No connection to the server.',
   retry: 'Try again',
 
@@ -284,6 +307,10 @@ export function describeResult(game: GameState): string {
 
 export function positionError(code: string): string {
   return text.positionErrors[code] ?? text.otherPositionError
+}
+
+export function photoError(code: string): string {
+  return text.photo.errors[code] ?? text.photo.otherError
 }
 
 export function describeChoice({ move, card }: Hint, catalog: Catalog): string {

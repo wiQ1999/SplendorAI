@@ -958,6 +958,71 @@ button.stat {
   padding: 0 1rem;
 }
 
+/* Photos */
+
+.photo-input {
+  display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+}
+
+.photo-input .quiet {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.photo-input .busy {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.photo-input .file {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photo-input:has(.file:focus-visible) .quiet {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.photo {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+}
+
+.photo polygon {
+  fill: none;
+  stroke: #4be3b0;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.photo .uncertain polygon {
+  stroke: #ffc24a;
+  stroke-dasharray: 6 4;
+}
+
+.photo text {
+  fill: #ffffff;
+  stroke: #000000;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  paint-order: stroke;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.editor .hint ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
 /* Table editor */
 
 .editor {
