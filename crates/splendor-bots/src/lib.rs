@@ -1,12 +1,15 @@
 //! Splendor bots. Every bot sees only what its player would see at the table.
 
 mod effects;
+mod evolved;
 mod greedy;
+mod heuristic;
 mod mcts;
 mod random;
 
 pub use effects::{Effect, effects};
-pub use greedy::{Greedy, Weights};
+pub use greedy::Greedy;
+pub use heuristic::Weights;
 pub use mcts::{Budget, Mcts};
 pub use random::Random;
 
