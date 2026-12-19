@@ -11,6 +11,8 @@ interface Props {
   picks: Picks
   target: Target | null
   active: boolean
+  /** The previous move, while its tokens and cards are on their way. */
+  announcement: string | null
   onMove: (move: string) => void
   onCancel: () => void
   onPlayAgain: () => void
@@ -20,7 +22,8 @@ interface Props {
 
 /** Tells the current player what to do and confirms the selected move. */
 export function Actions(props: Props) {
-  const { game, catalog, picks, target, active, onMove, onCancel, onPlayAgain, tools } = props
+  const { game, catalog, picks, target, active, announcement, tools } = props
+  const { onMove, onCancel, onPlayAgain } = props
   const current = game.players[game.current_player]
   const isLegal = (move: string) => game.legal_moves.includes(move)
 
@@ -63,6 +66,15 @@ export function Actions(props: Props) {
     )
   }
 
+  const prompt = (message: string) => (
+    <>
+      <p>{message}</p>
+      <div className="buttons">{tools}</div>
+    </>
+  )
+  const hasPicks = picks.some((count) => count > 0)
+  if (announcement !== null && !hasPicks) return prompt(announcement)
+
   if (game.is_over) {
     return (
       <>
@@ -78,12 +90,6 @@ export function Actions(props: Props) {
       </>
     )
   }
-  const prompt = (message: string) => (
-    <>
-      <p>{message}</p>
-      <div className="buttons">{tools}</div>
-    </>
-  )
   if (current.kind !== 'human') return prompt(text.thinking(current.name))
   if (game.phase === 'return_tokens') {
     const held = current.tokens.reduce((sum, count) => sum + count, 0)
@@ -103,7 +109,7 @@ export function Actions(props: Props) {
     )
   }
 
-  if (picks.some((count) => count > 0)) {
+  if (hasPicks) {
     const move = takeMove(picks)
     return (
       <>

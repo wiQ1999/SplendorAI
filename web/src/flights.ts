@@ -1,4 +1,4 @@
-import type { GameState, LogEntry } from './api'
+import type { GameState, LogEntry, Player } from './api'
 
 export type Item =
   | { kind: 'token'; token: number }
@@ -22,6 +22,26 @@ export function flightsBetween(before: GameState, after: GameState): Flight[] {
     ...tokenFlights(entry.seat, before, after),
     ...nobleFlights(entry, before),
   ]
+}
+
+/**
+ * What the players hold while the elements are on their way: those that left a player are
+ * gone, and those that are coming have not arrived yet.
+ */
+export function heldDuringFlights(before: GameState, after: GameState): Player[] {
+  const fewer = (a: number[], b: number[]) => a.map((count, i) => Math.min(count, b[i]))
+  const shorter = <T>(a: T[], b: T[]) => (a.length < b.length ? a : b)
+  return after.players.map((player, seat) => {
+    const old = before.players[seat]
+    return {
+      ...player,
+      tokens: fewer(old.tokens, player.tokens),
+      bonuses: fewer(old.bonuses, player.bonuses),
+      points: Math.min(old.points, player.points),
+      reserved: shorter(old.reserved, player.reserved),
+      nobles: shorter(old.nobles, player.nobles),
+    }
+  })
 }
 
 function tokenFlights(seat: number, before: GameState, after: GameState): Flight[] {

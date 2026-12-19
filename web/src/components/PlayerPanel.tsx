@@ -12,6 +12,8 @@ interface Props {
   player: Player
   catalog: Catalog
   current: boolean
+  /** Whether the tokens and cards of this player's last move are still on their way. */
+  moving: boolean
   winner: boolean
   /** Moves this player may make right now from the screen. */
   legalMoves: string[]
@@ -25,9 +27,11 @@ interface Props {
 
 /** Identical for every player: owned cards above, tokens below, reserved cards beside. */
 export function PlayerPanel(props: Props) {
-  const { seat, player, catalog, current, winner, legalMoves, target, onTarget, onMove } = props
+  const { seat, player, catalog, current, moving, winner, legalMoves, target, onTarget, onMove } = props
   const { canIdentify, onIdentify } = props
-  const classes = ['player', current && 'current', winner && 'winner'].filter(Boolean).join(' ')
+  const classes = ['player', current && 'current', moving && 'moving', winner && 'winner']
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <section className={classes} aria-label={player.name} aria-current={current}>

@@ -202,6 +202,7 @@ const english = {
   log: {
     took: (tokens: string) => `took ${tokens}`,
     returned: (token: string) => `returned ${token}`,
+    price: (cost: string) => `Costs ${cost}`,
     bought: (card: string) => `bought ${card}`,
     reserved: (card: string) => `reserved ${card}`,
     unseenCard: (tier: number) => `an unseen level ${tier} card`,
@@ -228,19 +229,13 @@ export function describeCounts(counts: number[]): string {
 }
 
 export function describeMove(entry: LogEntry, catalog: Catalog): string {
-  const [action, target = ''] = entry.move.split(' ')
   const visit = entry.noble === null ? [] : [text.log.noble]
-  return [describeAction(action, target, entry.card, catalog), ...visit].filter(Boolean).join(
-    text.log.separator,
-  )
+  return [describeAction(entry, catalog), ...visit].filter(Boolean).join(text.log.separator)
 }
 
-function describeAction(
-  action: string,
-  target: string,
-  card: number | null,
-  catalog: Catalog,
-): string {
+/** The move without the noble that followed it. */
+export function describeAction({ move, card }: LogEntry, catalog: Catalog): string {
+  const [action, target = ''] = move.split(' ')
   const letters = (letter: string) => tokenName(LETTERS.indexOf(letter))
   switch (action) {
     case 'take':

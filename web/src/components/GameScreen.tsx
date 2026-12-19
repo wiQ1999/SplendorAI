@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, api, type Catalog, type GameState, type Hint } from '../api'
-import { type Flight, flightsBetween } from '../flights'
+import {
+  ApiError,
+  api,
+  type Catalog,
+  type GameState,
+  type Hint,
+  type Player,
+} from '../api'
+import { type Flight, flightsBetween, heldDuringFlights } from '../flights'
 import { isSameTarget, NO_PICKS, picksOf, pickGem, type Target } from '../moves'
 import { positionOf } from '../position'
-import { text } from '../text'
+import { describeMove, text } from '../text'
 import { Actions } from './Actions'
 import { Bank } from './Bank'
 import { Board } from './Board'
@@ -14,8 +21,29 @@ import { History } from './History'
 import { PlayerPanel } from './PlayerPanel'
 import { TableEditor } from './TableEditor'
 
-/** Pause before a bot moves, long enough to see where the previous move went. */
-const BOT_DELAY = 1100
+/** Pause before a bot moves, counted from the end of the previous move. */
+const BOT_DELAY = 400
+
+/** A move shown on the screen while its tokens and cards are on their way. */
+interface Transfer {
+  flights: Flight[]
+  seat: number
+  players: Player[]
+}
+
+const prefersStillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function transferBetween(before: GameState, after: GameState): Transfer | null {
+  const flights = flightsBetween(before, after)
+  if (flights.length === 0 || prefersStillness()) return null
+  const { seat } = after.log[after.log.length - 1]
+  return { flights, seat, players: heldDuringFlights(before, after) }
+}
+
+function announce(game: GameState, catalog: Catalog): string {
+  const entry = game.log[game.log.length - 1]
+  return `${game.players[entry.seat].name} ${describeMove(entry, catalog)}`
+}
 
 interface Props {
   game: GameState
@@ -30,7 +58,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const [target, setTarget] = useState<Target | null>(null)
   const [busy, setBusy] = useState(false)
   const [offline, setOffline] = useState(false)
-  const [flights, setFlights] = useState<Flight[]>([])
+  const [transfer, setTransfer] = useState<Transfer | null>(null)
   const [hints, setHints] = useState<Hint[] | null>(null)
   const [advising, setAdvising] = useState(false)
   const [correcting, setCorrecting] = useState(false)
@@ -52,7 +80,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
       setOffline(false)
       try {
         const next = await request()
-        setFlights(flightsBetween(game, next))
+        setTransfer(transferBetween(game, next))
         onChange(next)
       } catch (reason) {
         if (reason instanceof ApiError && reason.status === 409) {
@@ -68,10 +96,12 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   )
 
   useEffect(() => {
-    if (game.is_over || humanTurn || offline) return
+    if (game.is_over || humanTurn || offline || transfer) return
     const timer = setTimeout(() => void send(() => api.playBot(game)), BOT_DELAY)
     return () => clearTimeout(timer)
-  }, [game, humanTurn, offline, send])
+  }, [game, humanTurn, offline, transfer, send])
+
+  const land = useCallback(() => setTransfer(null), [])
 
   const play = (move: string, card?: number) => {
     clear()
@@ -128,7 +158,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
         onSubmit={async ({ position }) => {
           onChange(await api.correct(game, position))
           clear()
-          setFlights([])
+          setTransfer(null)
           setCorrecting(false)
         }}
         onCancel={() => setCorrecting(false)}
@@ -169,8 +199,8 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
         </header>
 
         <div className="players">
-          {game.players.map((player, seat) => {
-            const current = !game.is_over && seat === game.current_player
+          {(transfer ?? game).players.map((player, seat) => {
+            const current = !transfer && !game.is_over && seat === game.current_player
             return (
               <PlayerPanel
                 key={seat}
@@ -178,7 +208,8 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
                 player={player}
                 catalog={catalog}
                 current={current}
-                winner={(game.rewards?.[seat] ?? 0) > 0}
+                moving={seat === transfer?.seat}
+                winner={!transfer && (game.rewards?.[seat] ?? 0) > 0}
                 legalMoves={current ? legalMoves : []}
                 target={target}
                 canIdentify={(index) =>
@@ -219,6 +250,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
               picks={picks}
               target={target}
               active={active}
+              announcement={transfer && announce(game, catalog)}
               onMove={play}
               onCancel={clear}
               onPlayAgain={onPlayAgain}
@@ -229,7 +261,14 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
       </div>
 
       <History game={game} catalog={catalog} />
-      <Flights key={game.version} flights={flights} catalog={catalog} />
+      {transfer && (
+        <Flights
+          key={game.version}
+          flights={transfer.flights}
+          catalog={catalog}
+          onLanded={land}
+        />
+      )}
 
       {game.reveal_options.length > 0 && (
         <CardPicker

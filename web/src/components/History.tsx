@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { Catalog, GameState, LogEntry } from '../api'
 import { CORRECTION } from '../moves'
-import { describeMove, text } from '../text'
+import { describeAction, describeCounts, text } from '../text'
+import { Costs } from './Token'
 
 interface Props {
   game: GameState
@@ -31,9 +32,13 @@ export function History({ game, catalog }: Props) {
       <button className="history-bar" aria-expanded={open} onClick={toggle}>
         <b>{text.history}</b>
         <span className="last-move">
-          {last
-            ? `${nameOf(last)} ${describeMove(last, catalog)}`
-            : text.noMoves}
+          {last ? (
+            <>
+              {nameOf(last)} <Move entry={last} catalog={catalog} />
+            </>
+          ) : (
+            text.noMoves
+          )}
         </span>
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
@@ -44,12 +49,30 @@ export function History({ game, catalog }: Props) {
               <li key={index}>
                 <span className="round">{entry.round + 1}</span>
                 <b>{nameOf(entry)}</b>
-                <span>{describeMove(entry, catalog)}</span>
+                <span className="move">
+                  <Move entry={entry} catalog={catalog} />
+                </span>
               </li>
             ))
             .reverse()}
         </ol>
       )}
+    </>
+  )
+}
+
+/** What a player did; a bought or reserved card comes with its price. */
+function Move({ entry, catalog }: { entry: LogEntry; catalog: Catalog }) {
+  const cost = entry.card === null ? null : catalog.cards[entry.card].cost
+  return (
+    <>
+      {describeAction(entry, catalog)}
+      {cost && (
+        <span className="price" role="img" aria-label={text.log.price(describeCounts(cost))}>
+          <Costs counts={cost} />
+        </span>
+      )}
+      {entry.noble !== null && text.log.separator + text.log.noble}
     </>
   )
 }

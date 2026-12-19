@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameState, LogEntry, Player } from './api'
-import { flightsBetween } from './flights'
+import { flightsBetween, heldDuringFlights } from './flights'
 
 const player = (change: Partial<Player> = {}): Player => ({
   name: 'A',
@@ -68,6 +68,16 @@ describe('flights', () => {
       to: 'hand-0-0',
       item: { kind: 'back', tier: 3 },
     })
+  })
+
+  it('counts elements only where they are while others are on their way', () => {
+    const reserved = { tier: 2, card: 60, hidden: false }
+    const before = state(player({ tokens: [1, 0, 0, 0, 0, 0], reserved: [reserved] }))
+    const after = state(player({ bonuses: [0, 0, 0, 1, 0], points: 2, nobles: [8] }), {
+      move: 'buy hand/0',
+      card: 60,
+    })
+    expect(heldDuringFlights(before, after)).toEqual([player()])
   })
 
   it('ignores changes that are not a single move', () => {
