@@ -13,6 +13,7 @@ For general project info see README.md.
 | `crates/splendor-lab` | The `lab` program: tournaments, evolution, games for training |
 | `training` | PyTorch and LightGBM training; separate `uv` project with its own environment |
 | `models` | Trained models (Git LFS) |
+| `packages/splendor-photos` | Reads cards, nobles and tokens from photos |
 | `packages/splendor-engine` | Python bindings for the engine and bots, no game logic |
 | `packages/splendor-server` | FastAPI server: game sessions, bot turns, serves the web app |
 | `web` | React + TypeScript app |
@@ -39,6 +40,7 @@ uv run splendor                            # start the app, add --lan for other 
 cargo build --release -p splendor-lab      # needed before training and its tests
 cd training; uv run pytest                 # training tests; also: ruff, pyright
 cd training; uv run train <method>         # trees, imitation, ppo or alphazero
+cd training; uv run python -m splendor_training.photos --parts <folder>   # photo networks
 ```
 
 ## Key constraints
@@ -52,6 +54,7 @@ cd training; uv run train <method>         # trees, imitation, ppo or alphazero
 - Types in `web/src/api.ts` mirror `splendor_server/schemas.py`; change both together.
 - Never use `Any` in type annotations — pyright runs in strict mode.
 - Write readable code; comment only what the code cannot express.
+- `splendor_photos/images.py` prepares the input of the photo networks in training and in the app. Changing it invalidates them.
 - Models in `models/` are stored in Git LFS.
 - Never commit scans or photos of game components — the artwork is copyrighted.
 - Code, documentation and app text are in English; keep app text ready for translation.
@@ -65,4 +68,5 @@ Read these before working on the relevant area:
 | `docs/game-rules.md` | Implementing or modifying any game logic |
 | `docs/architecture.md` | Changing the engine, package boundaries or dependencies |
 | `docs/ai-lab.md` | Training, comparing or adding bots |
+| `docs/photo-reading.md` | Training or measuring photo reading |
 | `docs/decisions/20261218-project-vision.md` | Starting a new stage or choosing technology |

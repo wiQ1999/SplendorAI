@@ -12,7 +12,7 @@ crates/splendor-bots          bots, networks, trees, search ──── crates/
         │                                                        tournaments, games       PyTorch
 packages/splendor-engine      Python bindings (PyO3, built with maturin)
         │
-packages/splendor-server      FastAPI server, game sessions
+packages/splendor-server      FastAPI server, game sessions ──── packages/splendor-photos
         │  HTTP + JSON
 web                           React app
 ```
@@ -51,6 +51,14 @@ The approaches, training and tournaments are described in [AI lab](ai-lab.md).
 - The board always fits the window: rows of cards take the space that is left, and cards scale their contents with container units. Only the opened history extends below.
 - Elements marked with `data-spot` are the start and end points of the animations of moves.
 - In virtual games, a blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.
+
+## Photo reading
+
+- `splendor-photos` finds the parts of the game in a photo with three ONNX networks and knows nothing about rules or sessions.
+- The server turns a photo into a list of parts and rows of cards. The web app shows them over the photo and, once accepted, fills in the same form as manual input.
+- Training lives in `training`, which imports `splendor-photos`, so both prepare images in the same way.
+
+See [photo reading](photo-reading.md).
 
 ## Workspaces
 

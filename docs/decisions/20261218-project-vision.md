@@ -79,6 +79,8 @@ Any entry can be undone, and the full state can be corrected by hand.
 
 ## Photo reading
 
+Details were settled later in [a separate decision](20261219-photo-reading.md).
+
 1. Scan the cards, nobles and tokens of the owned base-game copy. Scans stay local and are not committed, because the artwork is copyrighted.
 2. Generate synthetic scenes: varied scale, angle, perspective, background, lighting, blur, overlap and item count.
 3. Fine-tune a pretrained detector, then identify each card. Check the model licence before choosing, as public hosting may restrict it.
