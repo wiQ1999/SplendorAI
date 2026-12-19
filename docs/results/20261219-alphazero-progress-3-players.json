@@ -1,0 +1,83 @@
+{
+  "players": 3,
+  "deals": 1500,
+  "games": 4500,
+  "seed": 20261220,
+  "threads": 6,
+  "code_version": "918e6ee",
+  "unfinished": 0,
+  "average_rounds": 25.110444444444443,
+  "bots": [
+    {
+      "name": "greedy",
+      "bot": "greedy",
+      "rating": 999.9999999999999,
+      "rating_margin": 1.1368683772161603e-13,
+      "games": 1968,
+      "win_rate": 0.006097560975609756,
+      "win_rate_margin": 0.0034394854647508844,
+      "milliseconds_per_move": 0.010057423509146091
+    },
+    {
+      "name": "ppo",
+      "bot": "policy,models/ppo.safetensors",
+      "rating": 1637.063364798598,
+      "rating_margin": 90.75858325370643,
+      "games": 1893,
+      "win_rate": 0.22398309561542526,
+      "win_rate_margin": 0.01878122763864416,
+      "milliseconds_per_move": 0.06441385786994834
+    },
+    {
+      "name": "before",
+      "bot": "search,models/alphazero.safetensors at 71b6e8a,440,exploration=1.5,penalty=0.1",
+      "rating": 1766.60841449697,
+      "rating_margin": 84.17861342459082,
+      "games": 1881,
+      "win_rate": 0.3864965443912812,
+      "win_rate_margin": 0.022006095222942505,
+      "milliseconds_per_move": 9.927870006156372
+    },
+    {
+      "name": "tuned",
+      "bot": "search,models/alphazero.safetensors at 71b6e8a,440",
+      "rating": 1866.4649427783017,
+      "rating_margin": 83.66302103442922,
+      "games": 1857,
+      "win_rate": 0.5422724824986538,
+      "win_rate_margin": 0.022660130877674378,
+      "milliseconds_per_move": 10.724021131184562
+    },
+    {
+      "name": "tuned-trained",
+      "bot": "search,models/alphazero.safetensors,440",
+      "rating": 1938.1447801582472,
+      "rating_margin": 85.59160889545205,
+      "games": 1836,
+      "win_rate": 0.650599128540305,
+      "win_rate_margin": 0.021809136137210198,
+      "milliseconds_per_move": 11.019626486508239
+    },
+    {
+      "name": "network-before",
+      "bot": "policy,models/alphazero.safetensors at 71b6e8a",
+      "rating": 1605.1052608298926,
+      "rating_margin": 86.72722133852085,
+      "games": 1977,
+      "win_rate": 0.18335862417804755,
+      "win_rate_margin": 0.017057646012956715,
+      "milliseconds_per_move": 0.06545707051873369
+    },
+    {
+      "name": "network-after",
+      "bot": "policy,models/alphazero.safetensors",
+      "rating": 1752.6431065080963,
+      "rating_margin": 86.974408299061,
+      "games": 2088,
+      "win_rate": 0.3702107279693487,
+      "win_rate_margin": 0.020711566768958783,
+      "milliseconds_per_move": 0.06351686130106961
+    }
+  ],
+  "pairs": null
+}

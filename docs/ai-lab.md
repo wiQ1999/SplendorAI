@@ -1,6 +1,6 @@
 # AI lab
 
-How the bots are trained and compared. Results are in [the report of the first tournament](results/20261219-first-tournament.md).
+How the bots are trained and compared. Results are in the reports of [the first tournament](results/20261219-first-tournament.md) and of [the stronger AlphaZero](results/20261219-stronger-alphazero.md).
 
 ## Parts
 
@@ -26,6 +26,8 @@ A network exists twice: in `training/src/splendor_training/network.py` and `crat
 | PPO | First choice of a network | Own games, from scratch, without a teacher or search |
 | MCTS | Simulates many games with random moves | – |
 | AlphaZero | Search guided by a network | Own games, starting from the imitation network |
+
+The app offers AlphaZero with four lengths of thinking: the network alone, 0.1 s, 1.5 s and 5 s per move.
 
 ## Networks
 
@@ -77,3 +79,4 @@ Ratings depend on who takes part. Compare them only within one tournament.
 - **Judge evolved weights against a varied field.** Weights chosen by wins against three greedy bots won 81% of those games, yet lost to the same greedy bot at mixed tables. Evolution now ends with a league of all its checkpoints.
 - **One weight must stay fixed during evolution.** Multiplying all weights by one number changes nothing, so the search drifted and fell apart.
 - **Do not evaluate known positions again in a guided search.** When a new card was drawn, giving its moves an average prior worked better than asking the network again, because the search went deeper.
+- **Tune the search before training longer.** Lowering `exploration` from 1.5 to 0.5 gave about 100 rating points for free, and better games to learn from.

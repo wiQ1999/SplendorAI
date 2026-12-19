@@ -7,7 +7,7 @@ An experimental project around the board game [Splendor](https://www.spacecowboy
 - read the state of a physical game from photos,
 - extract strategies that people can use.
 
-**Current state:** you can play in the browser, on a computer or phone, with 2–4 people and bots in any mix. You can also record a game played on a real table and get move suggestions. There are eight bots, from a random one to AlphaZero; [AI lab](docs/ai-lab.md) describes how they were trained and compared. Photo reading and strategy extraction are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
+**Current state:** you can play in the browser, on a computer or phone, with 2–4 people and bots in any mix. You can also record a game played on a real table and get move suggestions. There are eight bots, from a random one to AlphaZero, which can think for a shorter or longer time; [AI lab](docs/ai-lab.md) describes how they were trained and compared. Photo reading and strategy extraction are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
 
 ## Requirements
 

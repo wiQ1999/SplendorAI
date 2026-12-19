@@ -1,0 +1,113 @@
+{
+  "players": 4,
+  "deals": 3000,
+  "games": 12000,
+  "seed": 20261219,
+  "threads": 6,
+  "code_version": "918e6ee",
+  "unfinished": 0,
+  "average_rounds": 23.816,
+  "bots": [
+    {
+      "name": "random",
+      "bot": "random",
+      "rating": 12.958679832766165,
+      "rating_margin": 28.065385757749937,
+      "games": 4896,
+      "win_rate": 0.0,
+      "win_rate_margin": 0.0,
+      "milliseconds_per_move": 0.0012101408539833042
+    },
+    {
+      "name": "greedy",
+      "bot": "greedy",
+      "rating": 999.9999999999999,
+      "rating_margin": 1.1368683772161603e-13,
+      "games": 4676,
+      "win_rate": 0.029726261762189905,
+      "win_rate_margin": 0.004867837896394084,
+      "milliseconds_per_move": 0.010816014940637645
+    },
+    {
+      "name": "evolved",
+      "bot": "evolved",
+      "rating": 1231.4478748488357,
+      "rating_margin": 30.616816009424156,
+      "games": 4940,
+      "win_rate": 0.1062753036437247,
+      "win_rate_margin": 0.00859430285285705,
+      "milliseconds_per_move": 0.013984360585269074
+    },
+    {
+      "name": "trees",
+      "bot": "trees,models/trees.safetensors",
+      "rating": 1380.8684016211764,
+      "rating_margin": 31.633443590789284,
+      "games": 4640,
+      "win_rate": 0.22553879310344827,
+      "win_rate_margin": 0.012025621802365615,
+      "milliseconds_per_move": 0.466385371921933
+    },
+    {
+      "name": "imitation",
+      "bot": "policy,models/imitation.safetensors",
+      "rating": 1233.0674664411715,
+      "rating_margin": 31.26373470004819,
+      "games": 4988,
+      "win_rate": 0.10765838011226944,
+      "win_rate_margin": 0.008601661427001297,
+      "milliseconds_per_move": 0.06192916490314179
+    },
+    {
+      "name": "ppo",
+      "bot": "policy,models/ppo.safetensors",
+      "rating": 1497.7957400276014,
+      "rating_margin": 30.864689722999287,
+      "games": 4832,
+      "win_rate": 0.35378725165562913,
+      "win_rate_margin": 0.013481911098783649,
+      "milliseconds_per_move": 0.06060686030153827
+    },
+    {
+      "name": "mcts",
+      "bot": "mcts,540",
+      "rating": 1172.301933583165,
+      "rating_margin": 35.52333958377653,
+      "games": 4656,
+      "win_rate": 0.07484965635738831,
+      "win_rate_margin": 0.007558761601206358,
+      "milliseconds_per_move": 9.558894198563285
+    },
+    {
+      "name": "alphazero",
+      "bot": "search,models/alphazero.safetensors,440",
+      "rating": 1717.3976287781063,
+      "rating_margin": 28.447710571060043,
+      "games": 4720,
+      "win_rate": 0.6888771186440678,
+      "win_rate_margin": 0.013207539797860046,
+      "milliseconds_per_move": 10.828611405211278
+    },
+    {
+      "name": "alphazero-network",
+      "bot": "policy,models/alphazero.safetensors",
+      "rating": 1597.9251345846492,
+      "rating_margin": 28.389166645366117,
+      "games": 4748,
+      "win_rate": 0.4983150800336984,
+      "win_rate_margin": 0.014222248238581888,
+      "milliseconds_per_move": 0.05735510298900418
+    },
+    {
+      "name": "ppo-search",
+      "bot": "search,models/ppo.safetensors,440,exploration=1.5,penalty=0.1",
+      "rating": 1545.5334823521935,
+      "rating_margin": 28.37633351559157,
+      "games": 4904,
+      "win_rate": 0.42353181076672103,
+      "win_rate_margin": 0.013829660905124162,
+      "milliseconds_per_move": 11.673608474110491
+    }
+  ],
+  "pairs": null
+}
