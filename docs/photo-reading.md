@@ -28,6 +28,8 @@ cd training
 uv run python -m splendor_training.photos.sheets <folder with photos> <folder for pictures>
 ```
 
+Measure a token with a ruler and set `TOKEN_RADIUS` and `TOKEN_THICKNESS` in `photos/components.py`. Tokens are counted by the height of their stack, so these sizes must match the game.
+
 ## Training
 
 ```bash
@@ -52,3 +54,5 @@ Next to each real photo lies a JSON file of the same name:
 ```
 
 Cards, nobles and tokens are reported separately. A color of tokens counts as right only when the sum of all its stacks is exact. Mistakes that the app would not mark as uncertain are counted apart, because the person is likely to miss them.
+
+Take photos of tokens at about 45° to the table. In composed photos the counter is right for 9 in 10 stacks at 45–60°, but only for half of them when seen almost from above, where the edges are hidden.
