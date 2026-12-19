@@ -994,6 +994,8 @@ button.stat {
 }
 
 .editor .table {
+  /* Wide screens place the table of a running game in a named area. */
+  grid-area: auto;
   grid-template-rows: none;
   gap: 0.375rem;
 }
