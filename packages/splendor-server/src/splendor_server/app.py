@@ -3,11 +3,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi import Request as HttpRequest
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from splendor_engine import CARDS, NOBLES
 
 from splendor_server.bots import available_kinds
+from splendor_server.photos import LARGEST_PHOTO, photo_reader, read_photo
 from splendor_server.physical import PhysicalGame
 from splendor_server.schemas import (
     CardInfo,
@@ -18,6 +20,7 @@ from splendor_server.schemas import (
     NewGame,
     NewTable,
     NobleInfo,
+    PhotoReading,
     PositionRequest,
     Request,
     RevealRequest,
@@ -79,7 +82,24 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
             for c in CARDS
         ]
         nobles = [NobleInfo(points=n.points, requirement=n.requirement) for n in NOBLES]
-        return Catalog(cards=cards, nobles=nobles, bots=available_kinds())
+        return Catalog(
+            cards=cards,
+            nobles=nobles,
+            bots=available_kinds(),
+            reads_photos=photo_reader() is not None,
+        )
+
+    async def read(request: HttpRequest) -> PhotoReading:
+        """Takes the file itself as the body of the request."""
+        reader = photo_reader()
+        if reader is None:
+            raise HTTPException(404, "the networks that read photos are missing")
+        data = bytearray()
+        async for part in request.stream():
+            data += part
+            if len(data) > LARGEST_PHOTO:
+                raise HTTPException(413, "photo_size")
+        return await run_in_threadpool(read_photo, reader, bytes(data))
 
     def create_game(new_game: NewGame) -> GameState:
         return add(VirtualGame(new_game.seats))
@@ -112,6 +132,7 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
         return find_physical(game_id).correct(request.position, request.version)
 
     app.get("/api/catalog")(get_catalog)
+    app.post("/api/photos")(read)
     app.post("/api/games", status_code=201)(create_game)
     app.get("/api/games/{game_id}")(get_game)
     app.post("/api/games/{game_id}/moves")(play)

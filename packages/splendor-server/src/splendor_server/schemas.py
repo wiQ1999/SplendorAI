@@ -73,6 +73,8 @@ class Catalog(BaseModel):
     nobles: list[NobleInfo]
     bots: list[BotKind]
     """Bots that can be chosen, because their models are present."""
+    reads_photos: bool
+    """Whether the networks that read photos are present."""
 
 
 class ReservedCard(BaseModel):
@@ -104,6 +106,27 @@ class NewTable(BaseModel):
     advised: Annotated[int, Field(ge=0)]
     """Seat of the person who uses the app and receives hints."""
     position: Position
+
+
+class PhotoPart(BaseModel):
+    """Something recognised in a photo."""
+
+    kind: Literal["card", "back", "noble", "token"]
+    id: int
+    """Card, tier of a back, noble or color of tokens."""
+    count: int
+    """Tokens in the stack."""
+    certainty: Annotated[float, Field(ge=0, le=1)]
+    corners: list[tuple[float, float]]
+    """In pixels of the photo."""
+
+
+class PhotoReading(BaseModel):
+    width: int
+    height: int
+    parts: list[PhotoPart]
+    table: list[TableRow]
+    """Face-up cards in rows, if the photo shows the shared table."""
 
 
 class PositionRequest(Request):
