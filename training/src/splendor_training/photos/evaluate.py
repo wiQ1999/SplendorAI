@@ -92,10 +92,10 @@ def _compare_tokens(tally: Tally, expected: list[int], found: list[Found]) -> No
 def composed(
     parts: components.Components, count: int
 ) -> Iterator[tuple[Image, Contents]]:
-    """Scenes that were never used in training, larger than the detector sees."""
+    """Scenes that were never used in training, as large as photos from a phone."""
     for seed in range(count):
         rng = np.random.default_rng([2**31, seed])
-        photo, items = scenes.random_scene(rng, parts, (2048, 1536))
+        photo, items = scenes.random_scene(rng, parts, (4096, 3072))
         contents = Contents()
         for item in items:
             if item.kind >= FIRST_TOKEN:
