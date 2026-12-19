@@ -38,7 +38,7 @@ Each item can change without affecting the goals.
 |---|---|---|
 | Engine bindings | PyO3 + maturin | Training and the server use one engine from Python |
 | Search (MCTS) | In Rust, next to the engine | Avoids crossing the Python boundary on every simulation |
-| Training | PyTorch, export to ONNX | Keeps the app independent of the training stack |
+| Training | PyTorch, export to ONNX ([changed](20261219-networks-in-rust.md)) | Keeps the app independent of the training stack |
 | OpenSpiel | Dropped | The engine and algorithms are our own, so the adapter adds little |
 | Server | FastAPI | Thin layer over the engine and bots |
 | Frontend | React + TypeScript + Vite | Good fit for an interactive board on desktop and phone |

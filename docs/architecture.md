@@ -8,8 +8,8 @@ This document covers only what exists in the repository.
 ```
 crates/splendor-engine        rules, game state, legal moves
         │
-crates/splendor-bots          random, greedy and MCTS bots, arena
-        │
+crates/splendor-bots          bots, networks, trees, search ──── crates/splendor-lab ──── training
+        │                                                        tournaments, games       PyTorch
 packages/splendor-engine      Python bindings (PyO3, built with maturin)
         │
 packages/splendor-server      FastAPI server, game sessions
@@ -26,26 +26,20 @@ The bindings only translate types. The server and the web app never decide what 
 - **Reveals are separate from moves.** When a card leaves a deck, the game waits in the `Reveal` phase. The card is drawn at random or supplied from a physical table.
 - **Decks have no order.** The state stores which cards are unseen, not their sequence, so nothing about future cards can leak to a bot.
 - **Hidden information.** `view(player)` removes opponents' blind reservations. `determinize` fills unknown cards with random possible ones, which search algorithms need.
-- **Fixed move list.** `Move::all()` lists all 72 moves in a stable order, which serves as the output layout for models. Changing it invalidates trained models.
+- **Move list.** `Move::all()` lists all 72 moves in a stable order, which networks rely on, and gives each one a name.
 - **Positions.** `Game::from_position` continues a game from what is visible on a table. The bank and deck sizes are derived, and impossible positions are rejected with a named reason.
 - **Payments.** Generated purchases spend gems before gold. `buy_with_payment` records any other legal payment.
 
 ## Bots
 
 - `Bot::rank` returns all legal moves from best to worst, with a win chance when the bot can estimate one.
-- **Greedy** scores the position after each of its moves using `Weights`, which can later be tuned by evolution.
 - **MCTS** guesses hidden and upcoming cards anew in every iteration, so its tree describes sequences of moves instead of exact positions. Each player maximizes their own reward. Threads build separate trees whose results are added up.
+- **Guided search** (AlphaZero) works the same way, but a network suggests moves and estimates chances instead of random playouts.
+- Networks run in plain Rust on the processor. They are small, so moving positions to a graphics card would take longer than computing them.
+- Models are `safetensors` files in `models/`. The server offers only bots whose models load, so the app also works without them.
 - **Effects** are facts about what a move changes, such as points or a card that becomes affordable. They are computed from the rules, not from a bot's reasoning, so they work with every bot.
-- Compare bots with the arena. It rotates seats and reports 95% confidence margins.
 
-First results, 2026-12-18, MCTS with iterations per move:
-
-| Match | Result of the first bot |
-|---|---|
-| Greedy vs random, 400 games | 99.8% ± 0.5 |
-| MCTS 1000 vs greedy, 60 games | 95.0% ± 5.5 |
-| MCTS 4000 vs MCTS 500, 60 games | 76.7% ± 10.7 |
-| MCTS 2000 vs three greedy, 40 games | 77.5% ± 12.9 |
+The approaches, training and tournaments are described in [AI lab](ai-lab.md).
 
 ## Server and web app
 
@@ -53,7 +47,7 @@ First results, 2026-12-18, MCTS with iterations per move:
 - `VirtualGame` is played by people and bots. `PhysicalGame` records a real table: revealed cards are entered by hand, opponents' blind reservations stay unknown until bought, and every change can be undone.
 - The client asks for each bot move, which lets it control the pace.
 - Every request carries the version of the position it refers to. A stale one is rejected with 409, and the client reloads the position.
-- Hints come from a 2-second MCTS search and are given only to the person at the screen, on their turn.
+- Hints come from a 2-second search of the strongest available bot and are given only to the person at the screen, on their turn.
 - The board always fits the window: rows of cards take the space that is left, and cards scale their contents with container units. Only the opened history extends below.
 - Elements marked with `data-spot` are the start and end points of the animations of moves.
 - In virtual games, a blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.

@@ -7,11 +7,13 @@ An experimental project around the board game [Splendor](https://www.spacecowboy
 - read the state of a physical game from photos,
 - extract strategies that people can use.
 
-**Current state:** you can play in the browser, on a computer or phone, with 2–4 people and bots in any mix. You can also record a game played on a real table and get move suggestions. There are three bots: random, greedy and Monte Carlo tree search. Learning bots and photo reading are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
+**Current state:** you can play in the browser, on a computer or phone, with 2–4 people and bots in any mix. You can also record a game played on a real table and get move suggestions. There are eight bots, from a random one to AlphaZero; [AI lab](docs/ai-lab.md) describes how they were trained and compared. Photo reading and strategy extraction are not implemented yet. See the [project vision](docs/decisions/20261218-project-vision.md) for the plan.
 
 ## Requirements
 
 - Python 3.13+
+- [Git LFS](https://git-lfs.com/), for the trained models
+- An x86 processor with AVX2 (nearly all made since 2015) or another architecture
 - [uv](https://docs.astral.sh/uv/)
 - [Rust](https://rustup.rs/) 1.85+; on Windows also the "Desktop development with C++" workload of Visual Studio
 - [Node.js](https://nodejs.org/) 22.12+

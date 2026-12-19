@@ -9,7 +9,10 @@ For general project info see README.md.
 | Path | Purpose |
 |---|---|
 | `crates/splendor-engine` | Rust rules engine — single source of truth for game logic |
-| `crates/splendor-bots` | Rust bots (random, greedy, MCTS) and the arena for comparing them |
+| `crates/splendor-bots` | Every bot and the models they use: encoding, networks, trees, search |
+| `crates/splendor-lab` | The `lab` program: tournaments, evolution, games for training |
+| `training` | PyTorch and LightGBM training; separate `uv` project with its own environment |
+| `models` | Trained models (Git LFS) |
 | `packages/splendor-engine` | Python bindings for the engine and bots, no game logic |
 | `packages/splendor-server` | FastAPI server: game sessions, bot turns, serves the web app |
 | `web` | React + TypeScript app |
@@ -27,24 +30,29 @@ uv run ruff format .                       # format files
 uv run pyright .\packages\<directory>      # type checking
 uv add --package <package-name> <dep>      # add a Python dependency
 cargo run --release --example playouts     # engine benchmark
-cargo run --release --example arena -- 100 mcts:1000 greedy   # compare bots
+cargo run --release --example evaluations -- models/alphazero.safetensors   # network benchmark
+cargo run --release -p splendor-lab -- tournament --bot greedy=greedy --bot mcts=mcts,1000   # compare bots
 npm --prefix web install                   # install web dependencies
 npm --prefix web run build                 # build the web app served by the server
 npm --prefix web test                      # web tests; also: run lint
 uv run splendor                            # start the app, add --lan for other devices
+cargo build --release -p splendor-lab      # needed before training and its tests
+cd training; uv run pytest                 # training tests; also: ruff, pyright
+cd training; uv run train <method>         # trees, imitation, ppo or alphazero
 ```
 
 ## Key constraints
 
 - Verify every change to game logic against `docs/game-rules.md`; update the document first if the rules change.
-- The order of `Move::all()` is the model output layout — changing it invalidates trained models.
+- `encoding.rs` and the order of `Move::all()` define the input and output of networks, `features.rs` the input of trees. Changing any of them invalidates trained models.
+- A network exists in `splendor-bots/src/network.rs` and `splendor_training/network.py`; `record.rs` and `records.py` share a file layout. Change each pair together.
 - `packages/splendor-engine/splendor_engine.pyi` is written by hand; update it with the bindings.
 - Bots receive `Game::view`, never the full state. The server sends clients only what the person at the screen may see.
 - Every visible text belongs in `web/src/text.ts`.
 - Types in `web/src/api.ts` mirror `splendor_server/schemas.py`; change both together.
 - Never use `Any` in type annotations — pyright runs in strict mode.
 - Write readable code; comment only what the code cannot express.
-- Never commit `.onnx` files directly — use Git LFS.
+- Models in `models/` are stored in Git LFS.
 - Never commit scans or photos of game components — the artwork is copyrighted.
 - Code, documentation and app text are in English; keep app text ready for translation.
 
@@ -56,4 +64,5 @@ Read these before working on the relevant area:
 |---|---|
 | `docs/game-rules.md` | Implementing or modifying any game logic |
 | `docs/architecture.md` | Changing the engine, package boundaries or dependencies |
+| `docs/ai-lab.md` | Training, comparing or adding bots |
 | `docs/decisions/20261218-project-vision.md` | Starting a new stage or choosing technology |

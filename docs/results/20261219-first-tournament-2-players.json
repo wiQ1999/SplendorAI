@@ -1,0 +1,234 @@
+{
+  "players": 2,
+  "deals": 200,
+  "games": 18000,
+  "seed": 20261219,
+  "threads": 6,
+  "code_version": "930e87b",
+  "unfinished": 1,
+  "average_rounds": 27.46388888888889,
+  "bots": [
+    {
+      "name": "random",
+      "bot": "random",
+      "rating": -230.98851418086542,
+      "rating_margin": 18.121548303082818,
+      "games": 3600,
+      "win_rate": 0.0,
+      "win_rate_margin": 0.0,
+      "milliseconds_per_move": 0.000906640859734198
+    },
+    {
+      "name": "greedy",
+      "bot": "greedy",
+      "rating": 1000.0,
+      "rating_margin": 1.1368683772161603e-13,
+      "games": 3600,
+      "win_rate": 0.16041666666666668,
+      "win_rate_margin": 0.011988406742313,
+      "milliseconds_per_move": 0.008478815571337932
+    },
+    {
+      "name": "evolved",
+      "bot": "evolved",
+      "rating": 1392.618725827379,
+      "rating_margin": 31.92759129929459,
+      "games": 3600,
+      "win_rate": 0.4295833333333333,
+      "win_rate_margin": 0.01617054420614345,
+      "milliseconds_per_move": 0.00920345998134418
+    },
+    {
+      "name": "trees",
+      "bot": "trees,models/trees.safetensors",
+      "rating": 1490.5370723827987,
+      "rating_margin": 30.614331158114055,
+      "games": 3600,
+      "win_rate": 0.5256944444444445,
+      "win_rate_margin": 0.01631175239655662,
+      "milliseconds_per_move": 0.4846634928089228
+    },
+    {
+      "name": "imitation",
+      "bot": "policy,models/imitation.safetensors",
+      "rating": 1423.1790748775445,
+      "rating_margin": 31.729983115539653,
+      "games": 3600,
+      "win_rate": 0.4588888888888889,
+      "win_rate_margin": 0.016278029004086692,
+      "milliseconds_per_move": 0.03360206558009984
+    },
+    {
+      "name": "ppo",
+      "bot": "policy,models/ppo.safetensors",
+      "rating": 1642.7562847704694,
+      "rating_margin": 29.227575696701024,
+      "games": 3600,
+      "win_rate": 0.6784722222222223,
+      "win_rate_margin": 0.015257385036092348,
+      "milliseconds_per_move": 0.03425803545620965
+    },
+    {
+      "name": "mcts",
+      "bot": "mcts,820",
+      "rating": 1297.072973068387,
+      "rating_margin": 27.627416659703385,
+      "games": 3600,
+      "win_rate": 0.34430555555555553,
+      "win_rate_margin": 0.015521281951149024,
+      "milliseconds_per_move": 9.555015992548054
+    },
+    {
+      "name": "alphazero",
+      "bot": "search,models/alphazero.safetensors,440",
+      "rating": 1922.1587933886963,
+      "rating_margin": 34.02512784788564,
+      "games": 3600,
+      "win_rate": 0.9054166666666666,
+      "win_rate_margin": 0.00955952627045044,
+      "milliseconds_per_move": 10.19644806148864
+    },
+    {
+      "name": "alphazero-network",
+      "bot": "policy,models/alphazero.safetensors",
+      "rating": 1676.257157505794,
+      "rating_margin": 32.45396260852783,
+      "games": 3600,
+      "win_rate": 0.7106944444444444,
+      "win_rate_margin": 0.014812373962988179,
+      "milliseconds_per_move": 0.03428974313182725
+    },
+    {
+      "name": "ppo-search",
+      "bot": "search,models/ppo.safetensors,440",
+      "rating": 1760.151877669898,
+      "rating_margin": 33.87656065779447,
+      "games": 3600,
+      "win_rate": 0.7865277777777778,
+      "win_rate_margin": 0.013385436530144904,
+      "milliseconds_per_move": 10.94286557327716
+    }
+  ],
+  "pairs": [
+    [
+      null,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      1.0,
+      null,
+      0.08625,
+      0.0525,
+      0.11375,
+      0.0325,
+      0.12125,
+      0.0025,
+      0.0225,
+      0.0125
+    ],
+    [
+      1.0,
+      0.91375,
+      null,
+      0.36875,
+      0.45,
+      0.20625,
+      0.67875,
+      0.01625,
+      0.14375,
+      0.08875
+    ],
+    [
+      1.0,
+      0.9475,
+      0.63125,
+      null,
+      0.5525,
+      0.33,
+      0.73875,
+      0.0675,
+      0.23,
+      0.23375
+    ],
+    [
+      1.0,
+      0.88625,
+      0.55,
+      0.4475,
+      null,
+      0.2025,
+      0.6975,
+      0.0325,
+      0.16375,
+      0.15
+    ],
+    [
+      1.0,
+      0.9675,
+      0.79375,
+      0.67,
+      0.7975,
+      null,
+      0.85875,
+      0.205,
+      0.50375,
+      0.31
+    ],
+    [
+      1.0,
+      0.87875,
+      0.32125,
+      0.26125,
+      0.3025,
+      0.14125,
+      null,
+      0.02375,
+      0.09375,
+      0.07625
+    ],
+    [
+      1.0,
+      0.9975,
+      0.98375,
+      0.9325,
+      0.9675,
+      0.795,
+      0.97625,
+      null,
+      0.80625,
+      0.69
+    ],
+    [
+      1.0,
+      0.9775,
+      0.85625,
+      0.77,
+      0.83625,
+      0.49625,
+      0.90625,
+      0.19375,
+      null,
+      0.36
+    ],
+    [
+      1.0,
+      0.9875,
+      0.91125,
+      0.76625,
+      0.85,
+      0.69,
+      0.92375,
+      0.31,
+      0.64,
+      null
+    ]
+  ]
+}
