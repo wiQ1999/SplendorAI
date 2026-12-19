@@ -131,7 +131,8 @@ def _hide_corner(rng: Random, cut: Image) -> None:
 
 def counter_sample(rng: Random, parts: Components) -> Sample:
     """A stack of tokens as the detector would cut it out."""
-    count = int(rng.integers(1, 8))
+    # Single tokens are the most common on a table.
+    count = 1 if rng.random() < 0.2 else int(rng.integers(1, 8))
     layout = Layout(stacks=[random_stack(rng, int(rng.integers(TOKENS)), 0, 0, count)])
     for _ in range(int(rng.integers(0, 4))):
         angle = rng.uniform(0, 2 * np.pi)
@@ -139,7 +140,7 @@ def counter_sample(rng: Random, parts: Components) -> Sample:
         x, y = away * np.cos(angle), away * np.sin(angle)
         color, height = int(rng.integers(TOKENS)), int(rng.integers(1, 8))
         layout.stacks.append(random_stack(rng, color, x, y, height))
-    size = float(np.exp(rng.uniform(np.log(1.3), np.log(4))))
+    size = float(np.exp(rng.uniform(np.log(1.8), np.log(6))))
     side = int(120 * size)
     elevation = rng.uniform(70, 90) if rng.random() < 0.1 else rng.uniform(25, 70)
     camera = aim(
