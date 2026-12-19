@@ -1,0 +1,49 @@
+[project]
+name = "splendor-training"
+version = "0.1.0"
+description = "Trains Splendor bots from games played by the Rust lab"
+requires-python = ">=3.13"
+dependencies = [
+    "lightgbm>=4.6",
+    "numpy>=2.2",
+    "safetensors>=0.5",
+    "torch>=2.7",
+]
+
+[project.scripts]
+train = "splendor_training.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pyright>=1.1", "pytest>=8.0", "ruff>=0.4"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/splendor_training"]
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+# PyTorch, LightGBM and safetensors publish incomplete types.
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+venvPath = "."
+venv = ".venv"
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
