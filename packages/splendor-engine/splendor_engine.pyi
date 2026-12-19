@@ -8,6 +8,7 @@ Moves are strings listed in `MOVES`, for example "take DSE", "take DD", "reserve
 Invalid input raises `ValueError`.
 """
 
+from os import PathLike
 from typing import Literal, final
 
 type _Phase = Literal[
@@ -140,7 +141,24 @@ class Bot:
     @staticmethod
     def greedy(seed: int) -> Bot: ...
     @staticmethod
+    def evolved(seed: int) -> Bot:
+        """The greedy bot with weights found by evolution."""
+    @staticmethod
     def mcts(milliseconds: int, threads: int, seed: int) -> Bot: ...
+    @staticmethod
+    def trees(model: str | PathLike[str], seed: int) -> Bot:
+        """Looks one move ahead with boosted trees.
+
+        An unreadable or outdated model raises `ValueError`, here and below.
+        """
+    @staticmethod
+    def policy(model: str | PathLike[str], seed: int) -> Bot:
+        """Plays the first choice of a network, without search."""
+    @staticmethod
+    def search(
+        model: str | PathLike[str], milliseconds: int, threads: int, seed: int
+    ) -> Bot:
+        """Tree search guided by a network."""
     def rank(self, game: Game) -> list[RankedMove]:
         """Legal moves from best to worst; empty when nobody is to move."""
 

@@ -1,6 +1,11 @@
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
-use bots::{Budget, Greedy, Mcts, Random, Weights};
+use bots::{
+    Budget, Greedy, Mcts, ModelError, Network, PolicyBot, Random, SearchBot, TreeBot, Trees,
+    Weights,
+};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -34,6 +39,38 @@ impl Bot {
     }
 
     #[staticmethod]
+    fn evolved(seed: u64) -> Self {
+        Bot {
+            bot: Box::new(Greedy::evolved(seed)),
+        }
+    }
+
+    #[staticmethod]
+    fn trees(model: PathBuf, seed: u64) -> PyResult<Self> {
+        let trees = Trees::load(&model).map_err(to_py_error)?;
+        Ok(Bot {
+            bot: Box::new(TreeBot::new(trees, seed)),
+        })
+    }
+
+    #[staticmethod]
+    fn policy(model: PathBuf, seed: u64) -> PyResult<Self> {
+        let network = Network::load(&model).map_err(to_py_error)?;
+        Ok(Bot {
+            bot: Box::new(PolicyBot::new(network, seed)),
+        })
+    }
+
+    #[staticmethod]
+    fn search(model: PathBuf, milliseconds: u64, threads: usize, seed: u64) -> PyResult<Self> {
+        let network = Network::load(&model).map_err(to_py_error)?;
+        let budget = Budget::Time(Duration::from_millis(milliseconds));
+        Ok(Bot {
+            bot: Box::new(SearchBot::new(Arc::new(network), budget, threads, seed)),
+        })
+    }
+
+    #[staticmethod]
     fn mcts(milliseconds: u64, threads: usize, seed: u64) -> Self {
         let budget = Budget::Time(Duration::from_millis(milliseconds));
         Bot {
@@ -52,6 +89,10 @@ impl Bot {
             })
             .collect()
     }
+}
+
+fn to_py_error(error: ModelError) -> PyErr {
+    PyValueError::new_err(error.to_string())
 }
 
 /// One consequence of a move; only the fields that fit its kind are set.

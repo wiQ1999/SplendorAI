@@ -91,7 +91,9 @@ def test_copy_is_independent() -> None:
     assert game.bank == [4, 4, 4, 4, 4, 5]
 
 
-@pytest.mark.parametrize("bot", [Bot.random(0), Bot.greedy(0), Bot.mcts(20, 2, 0)])
+@pytest.mark.parametrize(
+    "bot", [Bot.random(0), Bot.greedy(0), Bot.evolved(0), Bot.mcts(20, 2, 0)]
+)
 def test_bot_ranks_every_legal_move(bot: Bot) -> None:
     game = Game(3, seed=0)
     ranked = bot.rank(game)
