@@ -6,7 +6,10 @@ export type BotKind =
   | 'imitation'
   | 'ppo'
   | 'mcts'
+  | 'alphazero_instinct'
+  | 'alphazero_quick'
   | 'alphazero'
+  | 'alphazero_deep'
 
 export type SeatKind = 'human' | BotKind
 

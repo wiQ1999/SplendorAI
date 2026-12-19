@@ -10,8 +10,14 @@ from splendor_engine import Bot
 from splendor_server.schemas import BotKind
 
 MODELS = Path(__file__).parents[4] / "models"
-MOVE_MILLISECONDS = 1500
 HINT_MILLISECONDS = 2000
+# How long the bots that search may think about a move.
+MOVE_MILLISECONDS: dict[BotKind, int] = {
+    "mcts": 1500,
+    "alphazero_quick": 100,
+    "alphazero": 1500,
+    "alphazero_deep": 5000,
+}
 SEARCH_THREADS = max(1, (os.cpu_count() or 2) // 2)
 # From the weakest to the strongest, see docs/results.
 ALL_KINDS: list[BotKind] = [
@@ -22,13 +28,17 @@ ALL_KINDS: list[BotKind] = [
     "trees",
     "mcts",
     "ppo",
+    "alphazero_instinct",
+    "alphazero_quick",
     "alphazero",
+    "alphazero_deep",
 ]
 
 
-def create_bot(kind: BotKind, milliseconds: int = MOVE_MILLISECONDS) -> Bot:
+def create_bot(kind: BotKind, milliseconds: int | None = None) -> Bot:
     """Raises `ValueError` if the model of the bot is missing."""
     seed = secrets.randbits(64)
+    milliseconds = milliseconds or MOVE_MILLISECONDS.get(kind, 0)
     match kind:
         case "random":
             return Bot.random(seed)
@@ -42,8 +52,10 @@ def create_bot(kind: BotKind, milliseconds: int = MOVE_MILLISECONDS) -> Bot:
             return Bot.trees(_model(kind), seed)
         case "imitation" | "ppo":
             return Bot.policy(_model(kind), seed)
-        case "alphazero":
-            return Bot.search(_model(kind), milliseconds, SEARCH_THREADS, seed)
+        case "alphazero_instinct":
+            return Bot.policy(_model("alphazero"), seed)
+        case "alphazero_quick" | "alphazero" | "alphazero_deep":
+            return Bot.search(_model("alphazero"), milliseconds, SEARCH_THREADS, seed)
 
 
 @cache

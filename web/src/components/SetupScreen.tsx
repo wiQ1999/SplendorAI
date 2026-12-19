@@ -4,9 +4,11 @@ import { text } from '../text'
 
 const COUNTS = [2, 3, 4]
 
-/** A person against the strongest bots. `bots` are ordered from the weakest. */
+/** The first opponents offered: strong, quick enough, and each of a different kind. */
+const FAVORITES: BotKind[] = ['alphazero', 'ppo', 'trees', 'mcts', 'evolved', 'greedy']
+
 function defaultSeats(bots: BotKind[]): Seat[] {
-  const opponents = bots.toReversed().slice(0, 3)
+  const opponents = FAVORITES.filter((kind) => bots.includes(kind)).slice(0, 3)
   return [
     { name: text.you, kind: 'human' },
     ...opponents.map((kind) => ({ name: text.kindNames[kind], kind })),

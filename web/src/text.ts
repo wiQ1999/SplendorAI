@@ -15,7 +15,10 @@ const english = {
     imitation: 'Imitation bot (medium)',
     ppo: 'PPO bot (hard)',
     mcts: 'MCTS bot (hard)',
-    alphazero: 'AlphaZero bot (very hard)',
+    alphazero_instinct: 'AlphaZero, instinct only (hard)',
+    alphazero_quick: 'AlphaZero, quick look (very hard)',
+    alphazero: 'AlphaZero (expert)',
+    alphazero_deep: 'AlphaZero, long thinking (expert)',
   } satisfies Record<SeatKind, string>,
   kindNames: {
     human: 'Player',
@@ -26,7 +29,10 @@ const english = {
     imitation: 'Imitation',
     ppo: 'PPO',
     mcts: 'MCTS',
+    alphazero_instinct: 'AlphaZero instinct',
+    alphazero_quick: 'AlphaZero quick',
     alphazero: 'AlphaZero',
+    alphazero_deep: 'AlphaZero deep',
   } satisfies Record<SeatKind, string>,
   you: 'You',
 

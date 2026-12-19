@@ -3,7 +3,17 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 type BotKind = Literal[
-    "random", "greedy", "evolved", "trees", "imitation", "ppo", "mcts", "alphazero"
+    "random",
+    "greedy",
+    "evolved",
+    "trees",
+    "imitation",
+    "ppo",
+    "mcts",
+    "alphazero_instinct",
+    "alphazero_quick",
+    "alphazero",
+    "alphazero_deep",
 ]
 type SeatKind = Literal["human"] | BotKind
 type Phase = Literal[
