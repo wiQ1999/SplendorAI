@@ -4,6 +4,9 @@ members = ["packages/*"]
 [tool.uv]
 dev-dependencies = ["pytest>=8.0", "pyright>=1.1", "ruff>=0.4"]
 
+[tool.pytest.ini_options]
+testpaths = ["packages"]
+
 [tool.pyright]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
