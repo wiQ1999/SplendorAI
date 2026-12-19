@@ -23,6 +23,7 @@ from splendor_training.photos.components import (
     CARD_SIZE,
     NOBLE_SIZE,
     TOKEN_RADIUS,
+    TOKEN_THICKNESS,
     Components,
 )
 from splendor_training.photos.effects import Random, photograph, table_surface
@@ -165,7 +166,7 @@ def render(
 
 def random_stack(rng: Random, color: int, x: float, y: float, count: int) -> Stack:
     """A neat, crooked or leaning stack."""
-    thickness = rng.uniform(3.0, 4.2)
+    thickness = TOKEN_THICKNESS * rng.uniform(0.98, 1.02)
     crooked = rng.normal(0, rng.choice([0.4, 1.2, 2.5]), (count, 2))
     lean = np.arange(count)[:, None] * rng.normal(0, rng.choice([0.0, 0.5, 1.5]), 2)
     places = np.array([x, y]) + crooked + lean

@@ -15,6 +15,8 @@ PIXELS_PER_MM = 5
 CARD_SIZE = (63.0, 88.0)
 NOBLE_SIZE = (60.0, 60.0)
 TOKEN_RADIUS = 20.0
+TOKEN_THICKNESS = 3.6
+"""The height of a stack says how many tokens it has, so this must match the game."""
 _SIZES = {
     "cards": CARD_SIZE,
     "backs": CARD_SIZE,
