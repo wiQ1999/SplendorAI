@@ -1,3 +1,4 @@
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -25,8 +26,8 @@ pub struct SearchSettings {
 impl Default for SearchSettings {
     fn default() -> Self {
         SearchSettings {
-            exploration: 1.5,
-            first_visit_penalty: 0.1,
+            exploration: 0.5,
+            first_visit_penalty: 0.2,
             noise: None,
         }
     }
@@ -96,7 +97,8 @@ struct Edge {
     prior: f32,
     visits: u32,
     value: f32,
-    child: Option<usize>,
+    /// Index of the next node. The root, with index zero, is never a child.
+    child: Option<NonZeroU32>,
 }
 
 struct Tree<'a> {
@@ -209,12 +211,14 @@ impl Tree<'_> {
     }
 
     fn child(&mut self, node: usize, edge: usize) -> usize {
-        let next = self.nodes.len();
-        let child = *self.nodes[node].edges[edge].child.get_or_insert(next);
-        if child == next {
-            self.nodes.push(Node::default());
+        if let Some(child) = self.nodes[node].edges[edge].child {
+            return child.get() as usize;
         }
-        child
+        let next = self.nodes.len();
+        let index = u32::try_from(next).expect("the tree fits in memory");
+        self.nodes[node].edges[edge].child = NonZeroU32::new(index);
+        self.nodes.push(Node::default());
+        next
     }
 
     fn into_result(self, view: &Game) -> SearchResult {
