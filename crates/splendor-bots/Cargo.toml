@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+arrayvec = "0.7.9"
 rand = { version = "0.10.5", default-features = false, features = ["alloc"] }
+rand_distr = "0.6"
 rand_pcg = "0.10.3"
+safetensors = "0.8"
 splendor-engine = { path = "../splendor-engine" }

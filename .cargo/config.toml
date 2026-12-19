@@ -1,0 +1,4 @@
+# AVX2 makes the networks about twice as fast. Nearly all x86 desktops and laptops made since
+# about 2015 support it.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["-C", "target-cpu=x86-64-v3"]
