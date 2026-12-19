@@ -13,14 +13,15 @@ MODELS = Path(__file__).parents[4] / "models"
 MOVE_MILLISECONDS = 1500
 HINT_MILLISECONDS = 2000
 SEARCH_THREADS = max(1, (os.cpu_count() or 2) // 2)
+# From the weakest to the strongest, see docs/results.
 ALL_KINDS: list[BotKind] = [
     "random",
     "greedy",
     "evolved",
-    "trees",
     "imitation",
-    "ppo",
+    "trees",
     "mcts",
+    "ppo",
     "alphazero",
 ]
 
@@ -47,7 +48,7 @@ def create_bot(kind: BotKind, milliseconds: int = MOVE_MILLISECONDS) -> Bot:
 
 @cache
 def available_kinds() -> list[BotKind]:
-    """Bots whose models are present, from the weakest approach to the strongest."""
+    """Bots whose models are present, from the weakest to the strongest."""
     return [kind for kind in ALL_KINDS if _is_available(kind)]
 
 
