@@ -44,15 +44,18 @@ class GameSession(ABC):
         self._version = 0
         self._lock = Lock()
         self._adviser = create_adviser()
+        self._hints: Hints | None = None
 
     def state(self) -> GameState:
         with self._lock:
             return self._state()
 
     def hints(self, version: int) -> Hints:
-        """The best moves of the person at the screen."""
+        """The best moves of the person at the screen, found once for each position."""
         with self._lock:
             self._check_version(version)
+            if self._hints is not None and self._hints.version == version:
+                return self._hints
             if self._game.is_over or self._viewer() != self._game.current_player:
                 raise WrongTurnError
             ranked = self._adviser.rank(self._game)[:HINT_COUNT]
@@ -74,7 +77,8 @@ class GameSession(ABC):
                 )
                 for entry in ranked
             ]
-            return Hints(version=version, hints=hints)
+            self._hints = Hints(version=version, hints=hints)
+            return self._hints
 
     @abstractmethod
     def _viewer(self) -> int | None:

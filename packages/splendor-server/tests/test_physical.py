@@ -143,6 +143,20 @@ def test_hints_are_given_only_on_the_advised_turn(client: TestClient) -> None:
     assert response.status_code == 409
 
 
+def test_hints_are_kept_until_the_position_changes(client: TestClient) -> None:
+    state = start(client, position())
+
+    def ask() -> Hints:
+        url = f"/api/games/{state.id}/hints"
+        response = client.post(url, json={"version": state.version})
+        return Hints.model_validate(response.json())
+
+    first = ask()
+    assert ask() == first
+    state = send(client, state, "position", position=position())
+    assert ask().version == state.version > first.version
+
+
 def test_whole_game_can_be_recorded(client: TestClient) -> None:
     state = start(client, position())
     while not state.is_over:
