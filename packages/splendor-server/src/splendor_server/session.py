@@ -6,6 +6,7 @@ from splendor_engine import Game, effects
 
 from splendor_server.bots import create_adviser
 from splendor_server.schemas import (
+    CoveredCard,
     GameState,
     Hint,
     Hints,
@@ -137,6 +138,10 @@ class GameSession(ABC):
                 bonuses=player.bonuses,
                 points=player.points,
                 cards=player.cards,
+                covered=[
+                    CoveredCard(tier=tier, bonus=bonus, points=points)
+                    for tier, bonus, points in player.covered
+                ],
                 reserved=[
                     ReservedCard(
                         tier=reserved.tier, card=reserved.card, hidden=reserved.hidden

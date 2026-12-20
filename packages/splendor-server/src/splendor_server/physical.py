@@ -117,6 +117,7 @@ def _create_game(position: Position) -> Game:
         (
             player.tokens,
             player.cards,
+            [(card.tier, card.bonus, card.points) for card in player.covered],
             [(card.tier, card.card, card.hidden) for card in player.reserved],
             player.nobles,
         )

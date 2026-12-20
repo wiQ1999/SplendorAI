@@ -78,6 +78,17 @@ def test_unknown_card_is_identified_when_bought(client: TestClient) -> None:
     assert state.log[-1].card == 17
 
 
+def test_bought_card_may_have_an_unknown_cost(client: TestClient) -> None:
+    covered = {"tier": 1, "bonus": 4, "points": 0}
+    me: Json = {**EMPTY_PLAYER, "covered": [covered, covered]}
+    state = start(client, position(me, EMPTY_PLAYER))
+    assert state.players[0].cards == []
+    assert len(state.players[0].covered) == 2
+    assert state.players[0].bonuses == [0, 0, 0, 0, 2]
+    state = send(client, state, "moves", move="reserve 1/0")
+    assert set(range(32, 40)) - {36} <= set(state.reveal_options)
+
+
 def test_every_change_can_be_undone(client: TestClient) -> None:
     first = start(client, position())
     assert not first.can_undo

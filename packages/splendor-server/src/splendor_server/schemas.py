@@ -77,6 +77,14 @@ class Catalog(BaseModel):
     """Whether the networks that read photos are present."""
 
 
+class CoveredCard(BaseModel):
+    """A bought card of which only the top can be seen, so its cost is unknown."""
+
+    tier: int
+    bonus: int
+    points: int
+
+
 class ReservedCard(BaseModel):
     tier: int
     card: int | None
@@ -87,6 +95,7 @@ class ReservedCard(BaseModel):
 class PlayerPosition(BaseModel):
     tokens: Annotated[list[TokenCount], Field(min_length=6, max_length=6)]
     cards: list[int]
+    covered: list[CoveredCard] = []
     reserved: list[ReservedCard]
     nobles: list[int]
 
@@ -140,6 +149,7 @@ class PlayerState(BaseModel):
     bonuses: list[int]
     points: int
     cards: list[int]
+    covered: list[CoveredCard]
     reserved: list[ReservedCard]
     nobles: list[int]
 
