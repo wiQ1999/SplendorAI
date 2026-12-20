@@ -9,7 +9,9 @@ mod record;
 mod rollout;
 mod samples;
 mod self_play;
+mod study;
 mod tournament;
+mod worth;
 
 use clap::{Parser, Subcommand};
 
@@ -29,6 +31,8 @@ enum Command {
     SelfPlay(self_play::Options),
     Rollout(rollout::Options),
     Positions(positions::Options),
+    Study(study::Options),
+    Worth(worth::Options),
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -45,5 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Command::SelfPlay(options) => self_play::run(&options),
         Command::Rollout(options) => rollout::run(&options),
         Command::Positions(options) => positions::run(&options),
+        Command::Study(options) => study::run(&options),
+        Command::Worth(options) => worth::run(&options),
     }
 }
