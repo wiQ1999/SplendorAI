@@ -3,13 +3,15 @@ import { ApiError, api, type Catalog, type GameState, type Seat } from './api'
 import { GameScreen } from './components/GameScreen'
 import { RulesScreen } from './components/RulesScreen'
 import { SetupScreen } from './components/SetupScreen'
+import { StrategyScreen } from './components/StrategyScreen'
 import { type Table, TableEditor } from './components/TableEditor'
 import { emptyPosition } from './position'
 import { text } from './text'
 
 const RULES = 'rules'
+const STRATEGY = 'strategy'
 const NEW_TABLE = 'table'
-const SCREENS = [RULES, NEW_TABLE]
+const SCREENS = [RULES, STRATEGY, NEW_TABLE]
 
 const newTable = (): Table => ({
   names: [text.you, ...[2, 3, 4].map(text.playerNumber)],
@@ -89,6 +91,7 @@ export function App() {
       </main>
     )
   }
+  if (page === STRATEGY) return <StrategyScreen catalog={catalog} onBack={() => open('')} />
   if (page === NEW_TABLE) {
     return (
       <TableEditor
@@ -110,6 +113,7 @@ export function App() {
         onStart={start}
         onTable={() => open(NEW_TABLE)}
         onRules={() => open(RULES)}
+        onStrategy={() => open(STRATEGY)}
       />
     )
   }

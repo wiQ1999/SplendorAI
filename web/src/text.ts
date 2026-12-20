@@ -11,6 +11,7 @@ import type {
 } from './api'
 import { LETTERS } from './gems'
 import type { Mistake } from './mistakes'
+import type { Feature, Habit } from './strategy'
 import { CORRECTION, picksOf } from './moves'
 
 /** Every visible text. To translate the app, provide another object of the type `Text`. */
@@ -281,6 +282,100 @@ const english = {
     ],
   },
 
+  strategy: {
+    title: 'How to play well',
+    intro:
+      'What the strongest bot does in games against itself. It shows how this bot wins, not that there is no better way.',
+    rulesTitle: 'Advice',
+    rulesHint:
+      'To see what each habit is worth, the bot had to give it up and play at least 1000 games against itself. The line marks an equal chance to win.',
+    rules: [
+      {
+        title: 'Reserve cards that you plan to buy',
+        reason:
+          'A reservation secures the card and brings gold. The bot reserves in more than a quarter of its first five turns, and later buys 60–65% of the reserved cards.',
+        habit: 'reserving',
+      },
+      {
+        title: 'Start with cheap cards',
+        reason:
+          'The first purchase comes around round 5. It is nearly always a level 1 card with 2 or 3 players, and in 78% of cases with 4.',
+        habit: 'buying-level-one',
+      },
+      {
+        title: 'Do not buy a card just because you can',
+        reason: 'Collecting tokens or reserving for a better card is often the stronger move.',
+        habit: 'postponing-cards',
+      },
+      {
+        title: 'Points can wait too',
+        reason: 'Do not take every card with points at once. First check if another move brings more.',
+        habit: 'postponing-points',
+      },
+      {
+        title: 'The more players, the more expensive the cards',
+        reason:
+          'With 4 players, winners get 10 of their 16 points from level 3. With 2 players it is 6, and level 2 gives them slightly more. Nobles matter mostly with 2 or 3 players: 58% and 48% of winners have one, but only 11% with 4.',
+      },
+      {
+        title: 'Do not be afraid to exceed ten tokens',
+        reason: 'You return the surplus, so a turn can swap gems you do not need. With 4 players the bot returns about 4 tokens per game, with 2 about 1.',
+        habit: 'overflowing',
+      },
+      {
+        title: 'Watch what your opponents can buy',
+        reason:
+          'Sometimes the bot reserves a card that an opponent could buy at once. It may also want the card for itself, so this is not the value of blocking alone.',
+        habit: 'denying',
+      },
+      {
+        title: 'Cards without points help late as well',
+        reason: 'The bot still buys them when it has eight cards or more.',
+        habit: 'building-late',
+      },
+      {
+        title: 'Take two gems of one color mainly with more players',
+        reason: 'With 2 players the bot hardly ever does it, with 4 about 1.5 times per game.',
+        habit: 'taking-pairs',
+      },
+      {
+        title: 'Reserve from the deck only with 4 players',
+        reason: 'With 4 players the bot does it about once per game, with 2 almost never.',
+        habit: 'reserving-blind',
+      },
+      {
+        title: 'Do not worry about repeating a color',
+        reason: 'A fourth card of the same color is neither a goal nor a mistake.',
+        habit: 'repeating-colors',
+      },
+    ] as Advice[],
+    effect: (wins: number, equal: number, margin: number) =>
+      `A bot that cannot do this wins ${percent(wins)} of games instead of ${percent(equal)} (±${percent(margin)}).`,
+    noEffect: (wins: number, equal: number, margin: number) =>
+      `No clear effect: ${percent(wins)} of wins without it, ${percent(equal)} expected (±${percent(margin)}).`,
+    cardsTitle: 'Most valuable cards',
+    cardsHint:
+      'How much the chance to win grows, in the opinion of the bot, when you get the card for free after two rounds.',
+    tokensTitle: 'Value of a token',
+    tokensHint: 'Measured in the same way. Gold is worth about two gems.',
+    level: (level: number) => `Level ${level}`,
+    gain: (gain: number) => `+${(100 * gain).toFixed(1)}%`,
+    sheetTitle: 'Score your moves',
+    sheetHint:
+      'Add up the points of each move you consider and choose the highest sum. It is a simple aid for when you are unsure, much weaker than the bot itself. If it disagrees with the advice above, trust the advice.',
+    sheet: {
+      wins: 'Brings you to 15 points',
+      buys: 'Buys a card',
+      points_gained: 'Every point you gain, with the noble',
+      nobles_nearer: 'Every noble that the bought card brings nearer',
+      gems_taken: 'Every gem taken, without gold',
+      points_of_card: 'Every point on the card you buy or reserve',
+      points_ready_after: 'Every point on the best card you could buy next turn',
+      distance_to_valuable: 'Every token missing for your nearest card with 3 or more points',
+    } satisfies Record<Feature, string>,
+    points: (points: number) => (points > 0 ? `+${points}` : `−${-points}`),
+  },
+
   log: {
     took: (tokens: string) => `took ${tokens}`,
     returned: (token: string) => `returned ${token}`,
@@ -296,6 +391,15 @@ const english = {
     separator: ', ',
   },
 }
+
+/** A piece of advice, with the habit of the bot that shows how much it is worth. */
+interface Advice {
+  title: string
+  reason: string
+  habit?: Habit
+}
+
+const percent = (share: number) => `${Math.round(100 * share)}%`
 
 export type Text = typeof english
 

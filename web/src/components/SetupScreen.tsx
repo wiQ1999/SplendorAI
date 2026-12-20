@@ -21,9 +21,10 @@ interface Props {
   onStart: (seats: Seat[]) => Promise<void>
   onTable: () => void
   onRules: () => void
+  onStrategy: () => void
 }
 
-export function SetupScreen({ bots, error, onStart, onTable, onRules }: Props) {
+export function SetupScreen({ bots, error, onStart, onTable, onRules, onStrategy }: Props) {
   const [count, setCount] = useState(2)
   const [seats, setSeats] = useState(() => defaultSeats(bots))
   const [starting, setStarting] = useState(false)
@@ -112,6 +113,9 @@ export function SetupScreen({ bots, error, onStart, onTable, onRules }: Props) {
         <p className="hint">{text.followTableHint}</p>
         <button className="quiet" onClick={onRules}>
           {text.howToPlay}
+        </button>
+        <button className="quiet" onClick={onStrategy}>
+          {text.strategy.title}
         </button>
       </section>
     </main>
