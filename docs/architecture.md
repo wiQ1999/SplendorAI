@@ -25,7 +25,7 @@ The bindings only translate types. The server and the web app never decide what 
 - **Phases.** A turn is a sequence of small decisions: the action, returning tokens, choosing a noble. `legal_moves` always lists the choices for the current phase.
 - **Reveals are separate from moves.** When a card leaves a deck, the game waits in the `Reveal` phase. The card is drawn at random or supplied from a physical table.
 - **Decks have no order.** The state stores which cards are unseen, not their sequence, so nothing about future cards can leak to a bot.
-- **Hidden information.** `view(player)` removes opponents' blind reservations. `determinize` fills unknown cards with random possible ones, which search algorithms need.
+- **Hidden information.** `view(player)` removes opponents' blind reservations. `determinize` fills unknown cards with random possible ones, which search algorithms need. A bought card whose cost is hidden is kept as a guess among the cards with the same level, gem and points; it gives way when that very card turns up.
 - **Move list.** `Move::all()` lists all 72 moves in a stable order, which networks rely on, and gives each one a name.
 - **Positions.** `Game::from_position` continues a game from what is visible on a table. The bank and deck sizes are derived, and impossible positions are rejected with a named reason.
 - **Payments.** Generated purchases spend gems before gold. `buy_with_payment` records any other legal payment.
@@ -55,7 +55,8 @@ The approaches, training and tournaments are described in [AI lab](ai-lab.md).
 ## Photo reading
 
 - `splendor-photos` finds the parts of the game in a photo with three ONNX networks and knows nothing about rules or sessions.
-- The server turns a photo into a list of parts and rows of cards. The web app shows them over the photo and, once accepted, fills in the same form as manual input.
+- The server reads each photo separately, then joins the readings into one map of the table and divides it between players. It keeps nothing in between: the web app sends the readings back, so photos can be added later.
+- The web app shows the map and the photos, lets the person correct them and fills in the same form as manual input.
 - Training lives in `training`, which imports `splendor-photos`, so both prepare images in the same way.
 
 See [photo reading](photo-reading.md).

@@ -16,7 +16,7 @@ Three small networks work one after another, on the processor:
 
 The reader and the counter cut their input from the original photo, because numbers and the edges of tokens are too small after scaling down.
 
-**One photo shows one area:** the shared table, or the things of one player. The app then knows whose tokens it counts, and everything is larger in the picture.
+*Changed by [how a whole table is scanned](20261220-whole-table-scan.md).* **One photo shows one area:** the shared table, or the things of one player. The app then knows whose tokens it counts, and everything is larger in the picture.
 
 ## Training images
 
