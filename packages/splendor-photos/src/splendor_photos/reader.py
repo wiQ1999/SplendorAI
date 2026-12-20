@@ -9,7 +9,13 @@ import numpy as np
 import onnxruntime  # pyright: ignore[reportMissingTypeStubs]
 from numpy.typing import NDArray
 
-from splendor_photos.components import CARD, FIRST_BACK, FIRST_NOBLE, FIRST_TOKEN
+from splendor_photos.components import (
+    CARD,
+    FIRST_BACK,
+    FIRST_NOBLE,
+    FIRST_TOKEN,
+    NOBLE,
+)
 from splendor_photos.images import (
     Image,
     Points,
@@ -26,6 +32,13 @@ _SURE_CHANCE = 0.5
 """A center this likely no longer lowers the certainty of what was recognised."""
 _CELL = 4
 _REPEATED = 0.5
+_SAME = 0.5
+"""Two boxes around tokens of one color that overlap more show the same stack."""
+_MARGIN = 0.15
+_LEAST_AREA = 5
+"""Times the size of the largest part, as the detector misses what fills a picture."""
+_WORTH_A_CLOSER_LOOK = 0.8
+"""Parts of the game that fill less of the photo are searched for once more."""
 
 type Values = NDArray[np.float32]
 
@@ -70,24 +83,41 @@ class PhotoReader:
         )
 
     def read(self, photo: Image) -> list[Found]:
-        small, scale = fit(photo, _LONGEST_SIDE)
-        centers, corners = self._detector.run(None, {"images": normalize(small[None])})
-        spots = _locate(centers[0], corners[0], scale)
+        spots = self._find(photo)
+        area = _area(spots, photo)
+        if area is not None:
+            left, top, right, bottom = area
+            low, high = np.array([left, top], np.float32), np.array([right, bottom])
+            outside = [
+                spot
+                for spot in spots
+                if (spot.center < low).any() or (spot.center > high).any()
+            ]
+            closer = self._find(photo[top:bottom, left:right])
+            spots = outside + [replace(s, corners=s.corners + low) for s in closer]
         flats = [spot for spot in spots if not spot.is_token]
         stacks = [spot for spot in spots if spot.is_token]
         return _doubt_repeated(self._name(photo, flats)) + self._count(photo, stacks)
+
+    def _find(self, photo: Image) -> list[Found]:
+        small, scale = fit(photo, _LONGEST_SIDE)
+        centers, corners = self._detector.run(None, {"images": normalize(small[None])})
+        return _locate(centers[0], corners[0], scale)
 
     def _name(self, photo: Image, spots: list[Found]) -> list[Found]:
         if not spots:
             return []
         cuts = np.stack([straighten(photo, spot.corners) for spot in spots])
         chances = self._reader.run(None, {"images": normalize(cuts)})[0]
-        for spot, row in zip(spots, chances, strict=True):
-            other = np.s_[FIRST_NOBLE:] if spot.kind == CARD else np.s_[:FIRST_NOBLE]
-            row[other] = 0
         best = chances.argmax(axis=1)
         return [
-            replace(spot, face=int(i), certainty=spot.certainty * float(row[i]))
+            replace(
+                spot,
+                # Seen from an angle a noble may look like a card until it is read.
+                kind=NOBLE if i >= FIRST_NOBLE else CARD,
+                face=int(i),
+                certainty=spot.certainty * float(row[i]),
+            )
             for spot, row, i in zip(spots, chances, best, strict=True)
         ]
 
@@ -141,12 +171,40 @@ def _locate(centers: Values, corners: Values, scale: float) -> list[Found]:
     return kept
 
 
+def _area(spots: list[Found], photo: Image) -> tuple[int, int, int, int] | None:
+    """The part of the photo with the game, if looking closer at it makes sense."""
+    sure = [spot.corners for spot in spots if spot.certainty == 1]
+    if not sure:
+        return None
+    points = np.vstack(sure)
+    size = np.array([photo.shape[1], photo.shape[0]])
+    low, high = points.min(axis=0), points.max(axis=0)
+    largest = max(float(np.ptp(corners, axis=0).max()) for corners in sure)
+    extent = float((high - low).max())
+    margin = max(_MARGIN * extent, (_LEAST_AREA * largest - extent) / 2)
+    low = np.maximum(low - margin, 0).astype(int)
+    high = np.minimum(high + margin, size).astype(int)
+    if (high - low).max() > _WORTH_A_CLOSER_LOOK * size.max():
+        return None
+    return int(low[0]), int(low[1]), int(high[0]), int(high[1])
+
+
 def _is_same_place(one: Found, other: Found) -> bool:
     if one.is_token != other.is_token:
         return False
+    if one.is_token and one.kind == other.kind and _overlap(one, other) > _SAME:
+        return True
     sides = other.corners.max(axis=0) - other.corners.min(axis=0)
     distance = float(np.linalg.norm(one.center - other.center))
     return distance < 0.25 * float(sides.min())
+
+
+def _overlap(one: Found, other: Found) -> float:
+    """The part of the area of both boxes that they share."""
+    lows = np.stack([spot.corners.min(axis=0) for spot in (one, other)])
+    highs = np.stack([spot.corners.max(axis=0) for spot in (one, other)])
+    shared = float(np.maximum(highs.min(axis=0) - lows.max(axis=0), 0).prod())
+    return shared / (float((highs - lows).prod(axis=1).sum()) - shared)
 
 
 def _doubt_repeated(flats: list[Found]) -> list[Found]:
