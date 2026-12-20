@@ -10,7 +10,7 @@ How to train and measure the networks that read a real table. The reasons behind
 | `training/src/splendor_training/photos` | Composes scenes, trains and measures the networks |
 | `models/photos` | Trained networks: `detector.onnx`, `reader.onnx`, `counter.onnx` |
 
-The detector looks twice: first at the whole photo, then at the area where it found the game, so that small cards and tokens become larger. Whether a part is a card or a noble is decided by the reader, because they look alike at an angle.
+The detector looks twice: first at the whole photo, then at the area where it found the game, so that small cards and tokens become larger. Whether a part is a card or a noble is decided by the reader, because they look alike at an angle. The counter also decides about the color of tokens and rejects what is not a token, because it sees them larger than the detector.
 
 `splendor-photos` works in three steps, each in its own module:
 
@@ -36,7 +36,7 @@ Three more folders are optional, but they bring training closer to your photos:
 ```
 parts/surfaces/      photos of an empty table, without any parts
 parts/surroundings/  things that lie around the game, such as the box or the edge of the table
-parts/stacks/        photographed stacks, named like 5_red.jpg after the number of tokens
+parts/stacks/        photographed stacks, named like 5_ruby_1.jpg after the number and color of tokens
 ```
 
 A picture of a stack has the stack exactly in the middle and is twice as wide and tall as it. The counter needs all heights from 1 to 7. Never put stacks from photos used for measuring there.
@@ -85,7 +85,7 @@ Each real photo has a JSON file of the same name in the folder with labels. It l
 }
 ```
 
-`could_be` lists cards that look the same from the top; one of them is enough. Photos with the same `table` are measured once more after joining them, separately for the shared table and for each player.
+`could_be` lists cards that look the same from the top; one of them is enough. Leave out what cannot be told from the photo, such as a card lost in glare. Photos with the same `table` are measured once more after joining them, separately for the shared table and for each player.
 
 Cards, covered cards, backs, nobles and tokens are reported separately. A color of tokens counts as right only when the sum of all its stacks is exact. Mistakes that the app would not mark as uncertain are counted apart, because the person is likely to miss them.
 
@@ -97,5 +97,5 @@ Results on real photos are in [the report](results/20261220-whole-table-accuracy
 - Bought cards may overlap, as long as their points and gems stay in view.
 - Hold the phone at about 45° to the table. In composed photos the first counter was right for 9 in 10 stacks at 45–60°, but only for half of them when seen almost from above, where the edges are hidden.
 - Avoid the reflection of a lamp on cards and tokens.
-- Move the game box out of the picture. Tokens lying in it are read like those on the table.
+- The bank may stay in the box. Its tokens are left out, and the app works out what the bank has from the tokens of the players.
 - Keep whole stacks inside the picture.
