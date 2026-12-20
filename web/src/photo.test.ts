@@ -48,6 +48,10 @@ describe('photo of the table', () => {
       { token: 4, seen: 2, expected: 4 },
     ])
   })
+
+  it('does not compare the bank when the photo does not show it', () => {
+    expect(bankDifferences(emptyPosition(2), [0, 0, 0, 0, 0, 0])).toEqual([])
+  })
 })
 
 describe('photo of a player', () => {

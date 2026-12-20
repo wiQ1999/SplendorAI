@@ -77,8 +77,12 @@ export interface BankDifference {
   expected: number
 }
 
-/** Colors whose tokens in the photo do not match what the players leave in the bank. */
+/**
+ * Colors whose tokens in the photo do not match what the players leave in the bank.
+ * A photo without any tokens does not show the bank, so there is nothing to compare.
+ */
 export function bankDifferences(position: Position, seen: number[]): BankDifference[] {
+  if (seen.every((count) => count === 0)) return []
   return bankOf(position).flatMap((expected, token) =>
     seen[token] === expected ? [] : [{ token, seen: seen[token], expected }],
   )
