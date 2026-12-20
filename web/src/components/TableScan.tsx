@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError, api, type Catalog, type MapPart, type PhotoReading, type TableMap } from '../api'
 import { areasIn, isUncertain, prepare, withSeat } from '../photo'
-import { photoError, text } from '../text'
+import { mistakesIn } from '../mistakes'
+import { describeMistake, photoError, text } from '../text'
 import { PartEditor } from './PartEditor'
 import { Sheet } from './Sheet'
 import { MapView, PhotoView } from './TableMap'
@@ -71,6 +72,8 @@ export function TableScan({ catalog, names, advised, onUse }: Props) {
 
   const parts = result?.map.parts ?? []
   const areas = areasIn(parts)
+  const mistakes = mistakesIn(parts, names.length, catalog)
+  const mistaken = new Set(mistakes.flatMap((mistake) => mistake.parts))
   const uncertain = parts.filter(isUncertain).length
 
   return (
@@ -90,15 +93,35 @@ export function TableScan({ catalog, names, advised, onUse }: Props) {
           </div>
 
           {shown === null ? (
-            <MapView {...result} names={names} catalog={catalog} onSelect={setEdited} />
+            <MapView
+              {...result}
+              names={names}
+              mistaken={mistaken}
+              catalog={catalog}
+              onSelect={setEdited}
+            />
           ) : (
             <PhotoView
               {...photos[shown]}
               index={shown}
               parts={parts}
+              mistaken={mistaken}
               catalog={catalog}
               onSelect={setEdited}
             />
+          )}
+
+          {mistakes.length > 0 && (
+            <div role="status" className="mistakes">
+              {text.scan.mistakes}
+              <ul>
+                {mistakes.map((mistake, i) => (
+                  <li key={i}>
+                    {describeMistake(mistake, parts, (area) => names[result.seats[area]], catalog)}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <p className="hint">

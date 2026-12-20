@@ -10,6 +10,7 @@ import type {
   SeatKind,
 } from './api'
 import { LETTERS } from './gems'
+import type { Mistake } from './mistakes'
 import { CORRECTION, picksOf } from './moves'
 
 /** Every visible text. To translate the app, provide another object of the type `Text`. */
@@ -64,6 +65,8 @@ const english = {
   thisIsMe: 'Me',
   addNobles: (count: number) => `Add ${count} ${count === 1 ? 'noble' : 'nobles'}`,
   chooseNobles: (count: number) => `Choose ${count} nobles`,
+  sparedNobles: (count: number) =>
+    `There ${count === 1 ? 'is 1 noble' : `are ${count} nobles`} too many. Take ${count === 1 ? 'it' : 'them'} off the table as well.`,
   emptySlots: (count: number) =>
     `${count} ${count === 1 ? 'slot is' : 'slots are'} empty. Leave one empty only if its deck has run out.`,
   chooseCard: (tier: number, slot: number) => `Level ${tier}, card ${slot}`,
@@ -199,6 +202,34 @@ const english = {
     otherCard: 'Choose another card',
     level: (tier: number) => `Level ${tier}`,
     use: 'Use this table',
+    mistakes:
+      'This cannot happen in a game. Correct the table, or tap what was read wrongly. Red marks show where to look.',
+    mistake: {
+      tooManyNobles: (count: number, expected: number) =>
+        `${count} nobles are in play, but ${expected - 1} players use ${expected}. Remove ${count - expected}.`,
+      tooFewNobles: (count: number, expected: number) =>
+        `Only ${count} of ${expected} nobles were found.`,
+      tooManyCards: (tier: number, count: number, expected: number) =>
+        `Level ${tier} has ${count} cards instead of ${expected}.`,
+      tooFewCards: (tier: number, count: number, expected: number) =>
+        `Level ${tier} has ${count} of ${expected} cards. Add one from the deck unless it has run out.`,
+      misplaced: (tier: number, row: number) =>
+        `A card of level ${tier} lies in the row of level ${row}.`,
+      repeated: (part: string, count: number) =>
+        `${part}: found ${count} times, more than the game has.`,
+      reserved: (name: string, count: number) =>
+        `${name} has ${count} reserved cards. The limit is 3.`,
+      tokens: (name: string, count: number) => `${name} has ${count} tokens. The limit is 10.`,
+      supply: (token: string, count: number, expected: number) =>
+        `${token}: ${count} tokens found, but the game has ${expected}.`,
+      unearned: (name: string) => `${name} has a noble without the cards it requires.`,
+      unclaimed: (name: string) =>
+        `${name} has the cards for a noble that still lies on the table.`,
+      unreachable: (name: string) =>
+        `${name} has no bought cards, and no turns give exactly these tokens.`,
+      gold: (name: string) =>
+        `${name} has more gold than reserved cards, although nothing was bought.`,
+    },
     bankDiffers: 'The bank in the photos does not match the tokens of the players:',
     bankDifference: (token: string, seen: number, expected: number) =>
       `${token}: ${seen} in the photos, ${expected} expected`,
@@ -346,6 +377,39 @@ export function describeResult(game: GameState): string {
 
 export function positionError(code: string): string {
   return text.positionErrors[code] ?? text.otherPositionError
+}
+
+export function describeMistake(
+  mistake: Mistake,
+  parts: MapPart[],
+  nameOf: (area: number) => string,
+  catalog: Catalog,
+): string {
+  const { mistake: words } = text.scan
+  switch (mistake.kind) {
+    case 'nobles': {
+      const { count, expected } = mistake
+      return (count > expected ? words.tooManyNobles : words.tooFewNobles)(count, expected)
+    }
+    case 'row': {
+      const { tier, count, expected } = mistake
+      return (count > expected ? words.tooManyCards : words.tooFewCards)(tier, count, expected)
+    }
+    case 'misplaced':
+      return words.misplaced(mistake.tier, mistake.row)
+    case 'repeated':
+      return words.repeated(
+        describePart(parts[mistake.parts[0]], catalog),
+        mistake.parts.length,
+      )
+    case 'supply':
+      return words.supply(tokenName(mistake.token), mistake.count, mistake.expected)
+    case 'reserved':
+    case 'tokens':
+      return words[mistake.kind](nameOf(mistake.area), mistake.count)
+    default:
+      return words[mistake.kind](nameOf(mistake.area))
+  }
 }
 
 export function photoError(code: string): string {

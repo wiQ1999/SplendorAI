@@ -1,10 +1,10 @@
 import type { Catalog, Corners, MapPart, PhotoPart, PlayerPosition, Position } from './api'
 import { GEMS, TOKENS } from './gems'
-import { bankOf, emptyPlayer, nobleCount, withBought } from './position'
+import { bankOf, emptyPlayer, withBought } from './position'
 
 const LONGEST_SIDE = 4096
 const SURE = 0.8
-const MAX_RESERVED = 3
+export const MAX_RESERVED = 3
 
 export const isUncertain = (part: { certainty: number }) => part.certainty < SURE
 
@@ -50,13 +50,10 @@ export function withMap(
     const own = unique.filter(({ owner }) => owner !== null && seats[owner] === seat)
     return playerWith(own, before, catalog)
   })
-  const earned = players.reduce((sum, player) => sum + player.nobles.length, 0)
   return {
     ...position,
     table: tableWith(shared('card'), catalog),
-    nobles: shared('noble')
-      .map(({ id }) => id)
-      .slice(0, nobleCount(players.length) - earned),
+    nobles: shared('noble').map(({ id }) => id),
     players,
   }
 }
@@ -77,8 +74,12 @@ function withoutRepeated(parts: MapPart[]): MapPart[] {
 
 function tableWith(cards: MapPart[], catalog: Catalog): Position['table'] {
   const table = [0, 1, 2].map(() => Array<number | null>(4).fill(null))
-  for (const { id, slot } of cards) if (slot) table[slot[0]][slot[1]] = id
-  for (const { id } of cards.filter(({ slot }) => slot === null)) {
+  const isInPlace = ({ id, slot }: MapPart) => slot?.[0] === catalog.cards[id].tier - 1
+  for (const card of cards.filter(isInPlace)) {
+    const [row, column] = card.slot!
+    table[row][column] = card.id
+  }
+  for (const { id } of cards.filter((card) => !isInPlace(card))) {
     const row = table[catalog.cards[id].tier - 1]
     const free = row.indexOf(null)
     if (free >= 0) row[free] = id

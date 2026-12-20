@@ -194,6 +194,7 @@ export function TableEditor({ catalog, initial, correcting, onSubmit, onCancel }
             </button>
           )}
         </div>
+        {noblesMissing < 0 && <p role="alert">{text.sparedNobles(-noblesMissing)}</p>}
       </section>
 
       <section>

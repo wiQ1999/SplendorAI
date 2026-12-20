@@ -49,13 +49,16 @@ export function withPlayerCount(position: Position, count: number): Position {
   }
 }
 
+/** Tokens of each color in the game. */
+export const suppliesFor = (players: number): number[] =>
+  TOKENS.map((_, token) => (token === GOLD ? GOLD_IN_GAME : GEMS_IN_GAME[players]))
+
 /** Tokens left in the bank; negative when more were entered than the game has. */
 export function bankOf(position: Position): number[] {
-  const gems = GEMS_IN_GAME[position.players.length]
-  return TOKENS.map((_, token) => {
-    const held = position.players.reduce((sum, player) => sum + player.tokens[token], 0)
-    return (token === GOLD ? GOLD_IN_GAME : gems) - held
-  })
+  return suppliesFor(position.players.length).map(
+    (supply, token) =>
+      supply - position.players.reduce((sum, player) => sum + player.tokens[token], 0),
+  )
 }
 
 /** Cards of a tier that have not been placed anywhere yet. */

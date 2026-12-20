@@ -34,12 +34,15 @@ describe('map of the table', () => {
     const parts = [
       part('card', 1, null, { slot: [0, 2] }),
       part('card', 0, null),
+      part('card', 3, null, { slot: [0, 1] }),
       part('back', 1, null),
       ...[0, 1, 2, 3].map((id) => part('noble', id, null)),
     ]
     const position = withMap(emptyPosition(2), parts, [0, 1], catalog)
     expect(position.table[0]).toEqual([0, null, 1, null])
-    expect(position.nobles).toEqual([0, 1, 2])
+    expect(position.table[1]).toEqual([3, null, null, null])
+    // One too many, which the person has to decide about.
+    expect(position.nobles).toEqual([0, 1, 2, 3])
     expect(position.players).toEqual(emptyPosition(2).players)
   })
 

@@ -1129,6 +1129,32 @@ button.stat {
   stroke-dasharray: 6 4;
 }
 
+.part.mistaken polygon,
+.part.mistaken ellipse {
+  stroke: #ff3d6e;
+  stroke-width: 4px;
+}
+
+/* Keeps the mark apart from red cards. */
+.part.mistaken {
+  filter: drop-shadow(0 0 1.5px var(--ink));
+}
+
+.mistakes {
+  padding: 0.75rem;
+  border-left: 4px solid var(--ruby);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+
+.mistakes ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
 .part:focus-visible {
   outline: none;
 }
@@ -1149,6 +1175,12 @@ button.stat {
 .photo .part.uncertain polygon,
 .photo .part.uncertain ellipse {
   stroke: #ffc24a;
+}
+
+.photo .part.mistaken polygon,
+.photo .part.mistaken ellipse {
+  stroke: #ff3d6e;
+  stroke-width: 3px;
 }
 
 .photo .part text {

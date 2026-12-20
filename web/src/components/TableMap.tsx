@@ -14,12 +14,14 @@ interface MapProps {
   map: TableMap
   seats: number[]
   names: string[]
+  /** Parts that cannot lie where they do. */
+  mistaken: Set<number>
   catalog: Catalog
   onSelect: (index: number) => void
 }
 
 /** The table seen from above, with an outline around the things of each player. */
-export function MapView({ map, seats, names, catalog, onSelect }: MapProps) {
+export function MapView({ map, seats, names, mistaken, catalog, onSelect }: MapProps) {
   const { width, height, parts } = map
   const box = [-MARGIN, -MARGIN, width + 2 * MARGIN, height + 2 * MARGIN]
   return (
@@ -45,6 +47,7 @@ export function MapView({ map, seats, names, catalog, onSelect }: MapProps) {
           part={part}
           corners={part.corners}
           size={26}
+          isMistaken={mistaken.has(index)}
           catalog={catalog}
           onSelect={() => onSelect(index)}
         />
@@ -58,12 +61,21 @@ interface PhotoProps {
   reading: PhotoReading
   index: number
   parts: MapPart[]
+  mistaken: Set<number>
   catalog: Catalog
   onSelect: (index: number) => void
 }
 
 /** One photo with everything that was recognised in it. */
-export function PhotoView({ url, reading, index, parts, catalog, onSelect }: PhotoProps) {
+export function PhotoView({
+  url,
+  reading,
+  index,
+  parts,
+  mistaken,
+  catalog,
+  onSelect,
+}: PhotoProps) {
   const { width, height } = reading
   return (
     <svg
@@ -82,6 +94,7 @@ export function PhotoView({ url, reading, index, parts, catalog, onSelect }: Pho
               part={part}
               corners={corners}
               size={Math.max(width, height) / 45}
+              isMistaken={mistaken.has(i)}
               catalog={catalog}
               onSelect={() => onSelect(i)}
             />
@@ -104,12 +117,18 @@ interface PartProps {
   part: MapPart
   corners: Corners
   size: number
+  isMistaken: boolean
   catalog: Catalog
   onSelect: () => void
 }
 
-function Part({ part, corners, size, catalog, onSelect }: PartProps) {
-  const classes = ['part', colorOf(part, catalog), isUncertain(part) && 'uncertain']
+function Part({ part, corners, size, isMistaken, catalog, onSelect }: PartProps) {
+  const classes = [
+    'part',
+    colorOf(part, catalog),
+    isUncertain(part) && 'uncertain',
+    isMistaken && 'mistaken',
+  ]
   const [left, right, , bottom] = corners
   // Only the top of a covered card can be seen, so its label goes there.
   const [x, y] =
