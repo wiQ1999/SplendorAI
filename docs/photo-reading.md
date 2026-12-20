@@ -93,7 +93,7 @@ Results on real photos are in [the report](results/20261220-whole-table-accuracy
 
 ## Taking photos
 
-- Take 2 to 4 photos of the whole table from different sides. What is far away or hidden by glare in one of them is near in another.
+- Take a photo of the whole table from the side of every player. What is far away or hidden by glare in one of them is near in another. Far stacks of tokens are often missed, so each needs a photo from its own side.
 - Bought cards may overlap, as long as their points and gems stay in view.
 - Hold the phone at about 45° to the table. In composed photos the first counter was right for 9 in 10 stacks at 45–60°, but only for half of them when seen almost from above, where the edges are hidden.
 - Avoid the reflection of a lamp on cards and tokens.

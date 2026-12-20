@@ -1,6 +1,9 @@
 # Accuracy of photo reading
 
-ID: 20261220-photo-reading-accuracy · Status: przyjęte
+ID: 20261220-photo-reading-accuracy · Status: zastąpione
+Zastąpione przez: 20261220-whole-table-accuracy
+
+**Correction:** the numbers below cover only cards that were fully visible. 24 bought cards in these photos lay under others. They were neither read nor counted as missing, so "every card" was not true.
 
 On 16 photos of a real table every card and noble was read correctly. Tokens were counted correctly for 32 of 43 colors, and all 11 mistakes were marked as uncertain in the app. How the networks work and are trained is described in [photo reading](../photo-reading.md).
 

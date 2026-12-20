@@ -41,6 +41,7 @@ cargo build --release -p splendor-lab      # needed before training and its test
 cd training; uv run pytest                 # training tests; also: ruff, pyright
 cd training; uv run train <method>         # trees, imitation, ppo or alphazero
 cd training; uv run python -m splendor_training.photos --parts <folder>   # photo networks
+cd training; uv run python -m splendor_training.photos.evaluate --photos <folder> --labels <folder>   # accuracy on real photos
 ```
 
 ## Key constraints
