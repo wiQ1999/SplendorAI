@@ -26,7 +26,12 @@ from splendor_training.photos.components import (
     TOKEN_THICKNESS,
     Components,
 )
-from splendor_training.photos.effects import Random, photograph, table_surface
+from splendor_training.photos.effects import (
+    Random,
+    photograph,
+    random_part,
+    table_surface,
+)
 
 _CARD_THICKNESS = 0.4
 _LEAST_VISIBLE = 0.45
@@ -34,6 +39,8 @@ _CORNER_RADIUS = 3.0
 _SEGMENTS = 40
 _SHARP = 2
 """Stacks are drawn this many times larger and then reduced, for smooth edges."""
+_HIDDEN_SHIFT = 1.0
+"""A token shifted less than this, in millimetres, hides the one below it."""
 
 
 @dataclass(frozen=True)
@@ -137,7 +144,7 @@ def render(
     size: tuple[int, int],
 ) -> tuple[Image, list[Item]]:
     width, height = size
-    canvas = _background(rng, camera, size)
+    canvas = _background(rng, parts, camera, size)
     painter = Painter(camera, canvas, np.zeros((height, width), np.int16))
     items: list[Item] = []
 
@@ -165,11 +172,13 @@ def render(
 
 
 def random_stack(rng: Random, color: int, x: float, y: float, count: int) -> Stack:
-    """A neat, crooked or leaning stack."""
-    thickness = TOKEN_THICKNESS * rng.uniform(0.98, 1.02)
+    """A neat, crooked or leaning stack, or one put together from two."""
+    thickness = TOKEN_THICKNESS * rng.uniform(0.95, 1.05)
     crooked = rng.normal(0, rng.choice([0.4, 1.2, 2.5]), (count, 2))
     lean = np.arange(count)[:, None] * rng.normal(0, rng.choice([0.0, 0.5, 1.5]), 2)
     places = np.array([x, y]) + crooked + lean
+    if count > 1 and rng.random() < 0.25:
+        places[int(rng.integers(1, count)) :] += rng.normal(0, 7, 2)
     heights = np.arange(count)[:, None] * thickness
     centers = np.hstack([places, heights]).astype(np.float64)
     return Stack(color, centers, thickness)
@@ -202,7 +211,7 @@ def _shared_table(rng: Random) -> tuple[Layout, float]:
 
     side = rng.choice(["right", "bottom", "left"])
     for place, color in enumerate(rng.permutation(TOKENS)):
-        along = (place - 2.5) * rng.uniform(46, 56)
+        along = (place - 2.5) * rng.uniform(48, 58)
         away = rng.uniform(26, 45)
         match side:
             case "right":
@@ -238,7 +247,7 @@ def _player_area(rng: Random) -> tuple[Layout, float]:
         x = -(piles / 2 + 0.8) * step
         layout.flats.append(_laid(rng, face, x, 60 - slot * 92, 3, 0.1))
     for place, color in enumerate(rng.permutation(TOKENS)):
-        x = (place - 2.5) * rng.uniform(44, 60)
+        x = (place - 2.5) * rng.uniform(46, 62)
         y = rng.uniform(-150, -100)
         if rng.random() < 0.7:
             _add_tokens(rng, layout, int(color), x, y, int(rng.integers(1, 6)))
@@ -246,14 +255,17 @@ def _player_area(rng: Random) -> tuple[Layout, float]:
 
 
 def _scattered(rng: Random) -> tuple[Layout, float]:
+    """Anything anywhere, down to a single stack on an empty table."""
     layout = Layout()
-    width = rng.uniform(250, 600)
-    for height in range(int(rng.integers(1, 12))):
+    width = float(np.exp(rng.uniform(np.log(130), np.log(600))))
+    crowd = width / 600
+    cards = 0 if rng.random() < 0.3 else int(rng.integers(1, 3 + round(9 * crowd)))
+    for height in range(cards):
         x, y = rng.uniform(-width / 2, width / 2, 2)
         face = int(rng.integers(FIRST_NOBLE + NOBLES))
         angle = rng.uniform(-np.pi, np.pi)
         layout.flats.append(Flat(face, x, y, angle, height * _CARD_THICKNESS))
-    for _ in range(int(rng.integers(1, 10))):
+    for _ in range(int(rng.integers(1, 2 + round(8 * crowd)))):
         x, y = rng.uniform(-width / 2, width / 2, 2)
         color, count = int(rng.integers(TOKENS)), int(rng.integers(1, 8))
         _add_tokens(rng, layout, color, x, y, count)
@@ -302,18 +314,40 @@ def _add_tokens(
         layout.stacks.append(random_stack(rng, color, spot[0], spot[1], size))
 
 
-def _background(rng: Random, camera: Camera, size: tuple[int, int]) -> Image:
+def _background(
+    rng: Random, parts: Components, camera: Camera, size: tuple[int, int]
+) -> Image:
     side = min(512, max(size))
-    surface = table_surface(rng, side)
-    reach = float(np.linalg.norm(camera.position)) * 1.5
+    if parts.surfaces and rng.random() < 0.5:
+        picture = parts.surfaces[int(rng.integers(len(parts.surfaces)))]
+        surface = random_part(rng, picture, (side, side))
+    else:
+        surface = table_surface(rng, side)
+    reach = float(np.linalg.norm(camera.position)) * rng.uniform(0.3, 1.5)
     signs = np.array([[-1, 1, 0], [1, 1, 0], [1, -1, 0], [-1, -1, 0]])
     corners = camera.project(signs * 100.0)
     source = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]], np.float32)
     source = (source * np.array([1, -1], np.float32) * 100 / reach + 1) * side / 2
     transform = cv2.getPerspectiveTransform(source.astype(np.float32), corners)
-    return cv2.warpPerspective(
+    table = cv2.warpPerspective(
         surface, transform, size, borderMode=cv2.BORDER_REFLECT
     ).astype(np.uint8)
+    if parts.surroundings and rng.random() < 0.35:
+        _show_surroundings(rng, parts, table)
+    return table
+
+
+def _show_surroundings(rng: Random, parts: Components, table: Image) -> None:
+    """Replaces the top of the picture with what is behind a round table."""
+    height, width = table.shape[:2]
+    picture = parts.surroundings[int(rng.integers(len(parts.surroundings)))]
+    rise = int(height * rng.uniform(0.08, 0.4))
+    room = random_part(rng, picture, (width, rise))
+    behind = np.full((rise, width), 255, np.uint8)
+    center = (int(width * rng.uniform(0.2, 0.8)), int(rise * rng.uniform(0.3, 0.9)))
+    radii = (int(width * rng.uniform(0.6, 1.5)), 2 * rise)
+    cv2.ellipse(behind, (center[0], center[1] + radii[1]), radii, 0, 0, 360, 0, -1)
+    table[:rise][behind > 0] = room[behind > 0]
 
 
 def _draw_flat(painter: Painter, parts: Components, flat: Flat, item: int) -> Points:
@@ -398,9 +432,26 @@ def _cast_shadows(rng: Random, painter: Painter, stacks: list[Stack]) -> None:
         outline = np.vstack([_ring(ground, 0.0), _ring(far, 0.0)])
         hull = cv2.convexHull(painter.camera.project(outline))
         cv2.fillPoly(shade, [np.round(hull).astype(np.int32)], 255)
-    soft = cv2.GaussianBlur(shade, (0, 0), rng.uniform(1.0, 6.0)).astype(np.float32)
+    _darken(painter, shade, rng.uniform(1.0, 6.0), rng.uniform(0.15, 0.6))
+    _cast_contact_shadows(rng, painter, stacks)
+
+
+def _cast_contact_shadows(rng: Random, painter: Painter, stacks: list[Stack]) -> None:
+    """A narrow dark edge on the table, easily mistaken for one more token."""
+    shade = np.zeros(painter.owners.shape, np.uint8)
+    wider = rng.uniform(1.0, 1.06)
+    for stack in stacks:
+        center = np.append(stack.centers[0, :2], 0.0)
+        ring = (_ring(center, 0.0) - center) * wider + center
+        outline = np.round(painter.camera.project(ring)).astype(np.int32)
+        cv2.fillPoly(shade, [outline], 255)
+    _darken(painter, shade, rng.uniform(0.6, 2.5), rng.uniform(0.0, 0.8))
+
+
+def _darken(painter: Painter, shade: Image, softness: float, strength: float) -> None:
+    soft = cv2.GaussianBlur(shade, (0, 0), softness).astype(np.float32)
     painter.canvas[:] = (
-        painter.canvas * (1 - soft[..., None] / 255 * rng.uniform(0.15, 0.6))
+        painter.canvas * (1 - soft[..., None] / 255 * strength)
     ).astype(np.uint8)
 
 
@@ -424,9 +475,8 @@ def _draw_stack(
 
     face = parts.tokens[stack.color]
     edge = _edge_color(face)
-    stripe = np.clip(edge + rng.uniform(-40, 160), 0, 255)
-    stripes = int(rng.choice([0, 4, 6, 8]))
-    light = rng.uniform(0, 2 * np.pi)
+    bands = _side_bands(rng)
+    light, contrast = rng.uniform(0, 2 * np.pi), rng.uniform(0.05, 0.3)
     part = np.zeros((height * _SHARP, width * _SHARP, 3), np.uint8)
     alpha = np.zeros((height * _SHARP, width * _SHARP), np.uint8)
 
@@ -435,49 +485,81 @@ def _draw_stack(
 
     middle = (np.arange(_SEGMENTS) + 0.5) * 2 * np.pi / _SEGMENTS
     outward = np.stack([np.cos(middle), np.sin(middle)], axis=1)
-    for center, (bottom, top) in zip(stack.centers, rings, strict=True):
+    shifts = np.linalg.norm(np.diff(stack.centers[:, :2], axis=0), axis=1)
+    open_tops = [*(shifts > _HIDDEN_SHIFT), True]
+    for center, (bottom, top), is_open in zip(
+        stack.centers, rings, open_tops, strict=True
+    ):
         edges = center[:2] + outward * TOKEN_RADIUS
         facing = ((camera.position[:2] - edges) * outward).sum(axis=1) > 0
-        turn = rng.uniform(0, 2 * np.pi)
         base, upper = place(bottom), place(top)
-        groove = place((bottom * 0.82 + top * 0.18).astype(np.float32))
+        levels = [
+            place((bottom + (top - bottom) * share).astype(np.float32))
+            for share in np.linspace(0, 1, len(bands) + 1)
+        ]
         for i in np.flatnonzero(facing):
             j = (i + 1) % _SEGMENTS
-            marked = stripes and np.sin((middle[i] + turn) * stripes) > 0.3
-            shade = 0.72 + 0.28 * np.cos(middle[i] - light)
-            color = (stripe if marked else edge) * shade
+            shade = 1 - contrast + contrast * np.cos(middle[i] - light)
             side = np.array([base[i], base[j], upper[j], upper[i]])
-            cv2.fillConvexPoly(part, side, color.tolist())
             cv2.fillConvexPoly(alpha, side, 255)
-            line = np.array([base[i], base[j], groove[j], groove[i]])
-            cv2.fillConvexPoly(part, line, (color * 0.55).tolist())
+            for band, below, above in zip(bands, levels, levels[1:], strict=False):
+                strip = np.array([below[i], below[j], above[j], above[i]])
+                color = np.minimum(edge * shade * band, 255)
+                cv2.fillConvexPoly(part, strip, color.tolist())
         cv2.fillConvexPoly(part, upper, (edge * 0.95).tolist())
         cv2.fillConvexPoly(alpha, upper, 255)
+        if is_open:
+            corners = camera.project(_face_square(rng, center, stack.thickness))
+            _draw_token_face(part, face, ((corners - low) * _SHARP).astype(np.float32))
 
     size = (int(width), int(height))
     part = cv2.resize(part, size, interpolation=cv2.INTER_AREA).astype(np.uint8)
     alpha = cv2.resize(alpha, size, interpolation=cv2.INTER_AREA).astype(np.uint8)
     painter.cover(int(low[0]), int(low[1]), part, alpha, item)
-
-    area = painter.drawn[item]
-    _draw_token_face(rng, painter, face, stack, item)
-    painter.drawn[item] = area
     return box
 
 
-def _draw_token_face(
-    rng: Random, painter: Painter, face: Image, stack: Stack, item: int
-) -> None:
-    top = stack.centers[-1]
+def _side_bands(rng: Random) -> Vectors:
+    """Brightness of the side of a token from the bottom to the top.
+
+    The gap between two tokens is a dark line, a faint one, or not visible at all.
+    """
+    gap = rng.uniform(0, 0.55)
+    bands = np.array([1 - gap, 1 - gap * rng.uniform(0, 0.5), 1, 1, 1])
+    bands[-1] += rng.uniform(-0.15, 0.25)
+    return bands * rng.uniform(0.6, 1.05)
+
+
+def _face_square(rng: Random, center: Vectors, thickness: float) -> Vectors:
+    """Corners of the picture on top of a token, turned at random."""
     angle = rng.uniform(0, 2 * np.pi) + np.array([3, 1, -1, -3]) * np.pi / 4
-    reach = TOKEN_RADIUS * np.sqrt(2)
-    square = top[:2] + np.stack([np.cos(angle), np.sin(angle)], axis=1) * reach
-    heights = np.full((4, 1), top[2] + stack.thickness)
-    corners = painter.camera.project(np.hstack([square, heights]))
+    # The width of the rim differs a little between tokens.
+    reach = TOKEN_RADIUS * rng.uniform(0.975, 1.0) * np.sqrt(2)
+    square = center[:2] + np.stack([np.cos(angle), np.sin(angle)], axis=1) * reach
+    return np.hstack([square, np.full((4, 1), center[2] + thickness)])
+
+
+def _draw_token_face(part: Image, face: Image, corners: Points) -> None:
+    left, top = np.maximum(np.floor(corners.min(axis=0)).astype(int), 0)
+    limit = [part.shape[1], part.shape[0]]
+    right, bottom = np.minimum(np.ceil(corners.max(axis=0)).astype(int) + 1, limit)
+    corners = (corners - np.array([left, top])).astype(np.float32)
     side = face.shape[0]
-    alpha = np.zeros((side, side), np.uint8)
-    cv2.circle(alpha, (side // 2, side // 2), side // 2 - 1, 255, -1, cv2.LINE_AA)
-    paste(painter, face, alpha, corners, item)
+    length = float(np.linalg.norm(corners[1] - corners[0]))
+    if length < side / 1.5:
+        side = max(4, round(length * 1.3))
+        face = cv2.resize(face, (side, side), interpolation=cv2.INTER_AREA).astype(
+            np.uint8
+        )
+    disc = np.zeros((side, side), np.uint8)
+    cv2.circle(disc, (side // 2, side // 2), side // 2 - 1, 255, -1, cv2.LINE_AA)
+    source = np.array([[0, 0], [side, 0], [side, side], [0, side]], np.float32)
+    transform = cv2.getPerspectiveTransform(source, corners)
+    size = (int(right - left), int(bottom - top))
+    drawn = cv2.warpPerspective(face, transform, size)
+    weight = cv2.warpPerspective(disc, transform, size)[..., None] / np.float32(255)
+    place = part[top:bottom, left:right]
+    place[:] = (place * (1 - weight) + drawn * weight).astype(np.uint8)
 
 
 def _edge_color(face: Image) -> np.ndarray[tuple[int], np.dtype[np.float64]]:

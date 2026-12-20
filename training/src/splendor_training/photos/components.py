@@ -1,7 +1,7 @@
 """Flat pictures of the parts of the game, from which scenes are composed."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -14,8 +14,8 @@ from splendor_training import lab
 PIXELS_PER_MM = 5
 CARD_SIZE = (63.0, 88.0)
 NOBLE_SIZE = (60.0, 60.0)
-TOKEN_RADIUS = 20.0
-TOKEN_THICKNESS = 3.6
+TOKEN_RADIUS = 21.4
+TOKEN_THICKNESS = 3.35
 """The height of a stack says how many tokens it has, so this must match the game."""
 _SIZES = {
     "cards": CARD_SIZE,
@@ -37,6 +37,10 @@ class Components:
     backs: list[Image]
     nobles: list[Image]
     tokens: list[Image]
+    surfaces: list[Image] = field(default_factory=list[Image])
+    """Photos of empty tables, used next to invented ones."""
+    surroundings: list[Image] = field(default_factory=list[Image])
+    """Photos of what can be seen behind the table."""
 
     @property
     def faces(self) -> list[Image]:
@@ -45,12 +49,19 @@ class Components:
 
 
 def load(folder: Path) -> Components:
-    """Reads pictures named `cards/00.png`, `nobles/00.png` and so on."""
+    """Reads pictures named `cards/00.png`, `nobles/00.png` and so on.
+
+    The folders `surfaces` and `surroundings` are optional and hold any pictures.
+    """
     pictures = {
         name: [_read(folder / name / f"{i:02}.png", name) for i in range(count)]
         for name, count in _COUNTS.items()
     }
-    return Components(**pictures)
+    scenery = {
+        name: [_open(path) for path in sorted((folder / name).glob("*"))]
+        for name in ("surfaces", "surroundings")
+    }
+    return Components(**pictures, **scenery)
 
 
 def save(components: Components, folder: Path) -> None:
@@ -62,15 +73,17 @@ def save(components: Components, folder: Path) -> None:
             (folder / name / f"{i:02}.png").write_bytes(data.tobytes())
 
 
-def _read(path: Path, name: str) -> Image:
+def _open(path: Path) -> Image:
     data = np.frombuffer(path.read_bytes(), np.uint8)
     picture = cv2.imdecode(data, cv2.IMREAD_COLOR)
     if picture is None:
         raise ValueError(f"{path} is not a picture")
-    width, height = (round(side * PIXELS_PER_MM) for side in _SIZES[name])
-    return cv2.resize(picture, (width, height), interpolation=cv2.INTER_AREA).astype(
-        np.uint8
-    )
+    return picture.astype(np.uint8)
+
+
+def _read(path: Path, name: str) -> Image:
+    size = [round(side * PIXELS_PER_MM) for side in _SIZES[name]]
+    return cv2.resize(_open(path), size, interpolation=cv2.INTER_AREA).astype(np.uint8)
 
 
 def stand_ins() -> Components:

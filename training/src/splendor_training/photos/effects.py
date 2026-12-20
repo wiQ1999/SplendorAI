@@ -32,6 +32,19 @@ def table_surface(rng: Random, side: int) -> Image:
     return np.clip(surface, 0, 255).astype(np.uint8)
 
 
+def random_part(rng: Random, picture: Image, size: tuple[int, int]) -> Image:
+    """Any part of a picture, possibly mirrored, scaled to the given size."""
+    height, width = picture.shape[:2]
+    share = rng.uniform(0.4, 1.0)
+    part_height, part_width = int(height * share), int(width * share)
+    top = int(rng.integers(height - part_height + 1))
+    left = int(rng.integers(width - part_width + 1))
+    part = picture[top : top + part_height, left : left + part_width]
+    if rng.random() < 0.5:
+        part = part[:, ::-1]
+    return cv2.resize(part, size, interpolation=cv2.INTER_AREA).astype(np.uint8)
+
+
 def photograph(picture: Image, rng: Random) -> Image:
     """Adds uneven light, reflections, blur, noise and compression."""
     height, width = picture.shape[:2]

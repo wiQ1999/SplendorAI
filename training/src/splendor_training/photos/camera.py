@@ -21,6 +21,11 @@ class Camera:
         x, y, depth = self.matrix @ np.hstack([points, ones]).T
         return np.stack([x / depth, y / depth], axis=1).astype(np.float32)
 
+    def window(self, left: int, top: int) -> "Camera":
+        """The same view, cut out from the given place of the picture."""
+        shift = np.array([[1.0, 0, -left], [0, 1, -top], [0, 0, 1]])
+        return Camera(self.position, shift @ self.matrix, self.focal)
+
     def scale_at(self, point: Vectors) -> float:
         """Pixels per millimetre for a surface that faces the camera."""
         depth = self.matrix[2] @ np.append(point, 1.0)

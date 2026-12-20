@@ -19,7 +19,7 @@ from splendor_photos.images import (
 from torch import Tensor
 from torch.utils.data import IterableDataset
 
-from splendor_training.photos.camera import aim
+from splendor_training.photos.camera import Camera, aim
 from splendor_training.photos.components import (
     CARD_SIZE,
     NOBLE_SIZE,
@@ -38,6 +38,9 @@ from splendor_training.photos.scenes import (
 )
 
 type Sample = tuple[Tensor, ...]
+
+_HOW_OFTEN = (0.26, 0.18, 0.16, 0.13, 0.1, 0.08, 0.09)
+"""Stacks of 1 to 7 tokens. Players mostly have low ones."""
 
 
 @dataclass
@@ -131,8 +134,7 @@ def _hide_corner(rng: Random, cut: Image) -> None:
 
 def counter_sample(rng: Random, parts: Components) -> Sample:
     """A stack of tokens as the detector would cut it out."""
-    # Single tokens are the most common on a table.
-    count = 1 if rng.random() < 0.2 else int(rng.integers(1, 8))
+    count = int(rng.choice(len(_HOW_OFTEN), p=_HOW_OFTEN)) + 1
     layout = Layout(stacks=[random_stack(rng, int(rng.integers(TOKENS)), 0, 0, count)])
     for _ in range(int(rng.integers(0, 4))):
         angle = rng.uniform(0, 2 * np.pi)
@@ -140,13 +142,13 @@ def counter_sample(rng: Random, parts: Components) -> Sample:
         x, y = away * np.cos(angle), away * np.sin(angle)
         color, height = int(rng.integers(TOKENS)), int(rng.integers(1, 8))
         layout.stacks.append(random_stack(rng, color, x, y, height))
-    size = float(np.exp(rng.uniform(np.log(1.8), np.log(6))))
-    side = int(120 * size)
-    elevation = rng.uniform(70, 90) if rng.random() < 0.1 else rng.uniform(25, 70)
-    camera = aim(
-        np.array([0.0, 0.0, 8.0]), np.radians(elevation), rng.uniform(-np.pi, np.pi),
-        700.0, rng.normal(0, 0.08), size * 700, (side, side),
-    )  # fmt: skip
+    for _ in range(int(rng.integers(0, 3))):
+        x, y = rng.uniform(-110, 110, 2)
+        angle = rng.uniform(-np.pi, np.pi)
+        layout.flats.append(Flat(int(rng.integers(FACES)), x, y, angle))
+    scale = float(np.exp(rng.uniform(np.log(1.8), np.log(6))))
+    side = int(120 * scale)
+    camera = _anywhere_in_view(rng, scale, side)
     photo, items = render(rng, parts, layout, camera, (side, side))
     middle = side / 2
     stacks = [item for item in items if item.kind >= FIRST_TOKEN]
@@ -157,12 +159,38 @@ def counter_sample(rng: Random, parts: Components) -> Sample:
     )
     sides = item.corners.max(axis=0) - item.corners.min(axis=0)
     shake = rng.normal(0, 0.04, 2) * sides
-    stretch = 1 + rng.normal(0, 0.05)
+    stretch = 1.03 + rng.normal(0, 0.06)
     center = item.corners.mean(axis=0)
     corners = (item.corners - center) * stretch + center + shake
     return _tensor(cut_stack(photo, corners.astype(np.float32))), torch.tensor(
         item.count - 1
     )
+
+
+def _anywhere_in_view(rng: Random, scale: float, side: int) -> Camera:
+    """Looks at the middle of the table, which may be far from a stack at zero.
+
+    Away from the center of a photo stacks lean outwards. The result shows only
+    a window around the stack, with about `scale` pixels per millimetre.
+    """
+    while True:
+        distance = rng.uniform(300, 1100)
+        focal = scale * distance
+        longest = focal / rng.uniform(0.6, 1.6)
+        reach = longest / scale / 2
+        target = np.append(rng.uniform(-reach, reach, 2), 0.0)
+        steep = rng.random() < 0.2
+        elevation = np.radians(rng.uniform(65, 90) if steep else rng.uniform(28, 65))
+        azimuth, roll = rng.uniform(-np.pi, np.pi), rng.normal(0, 0.15)
+        long, short = int(longest), int(longest * 0.75)
+        whole = (long, short) if rng.random() < 0.5 else (short, long)
+        camera = aim(target, elevation, azimuth, distance, roll, focal, whole)
+        to_stack = float(np.linalg.norm(camera.position))
+        seen_from = np.degrees(np.arcsin(camera.position[2] / to_stack))
+        x, y = camera.project(np.array([[0.0, 0.0, 8.0]]))[0]
+        inside = 0 < x < whole[0] and 0 < y < whole[1]
+        if inside and seen_from > 22 and 0.6 < to_stack / distance < 1.6:
+            return camera.window(int(x - side / 2), int(y - side / 2))
 
 
 def _tensor(image: Image) -> Tensor:
