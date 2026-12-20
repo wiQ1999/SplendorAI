@@ -181,7 +181,7 @@ const english = {
     choose: 'Scan the table from photos',
     more: 'Add more photos',
     advice:
-      'Take 2 to 4 photos of the whole table, each from a different side and at an angle, so that stacks can be counted. Start from your own seat. Bought cards may overlap if their points and gems stay in view.',
+      'Take a photo of the whole table from the side of every player, at an angle, so that stacks can be counted. Start from your own seat. Bought cards may overlap if their points and gems stay in view.',
     reading: (photo: number, count: number) =>
       count === 1 ? 'Reading the photo…' : `Reading photo ${photo} of ${count}…`,
     joining: 'Putting the table together…',
