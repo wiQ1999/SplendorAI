@@ -17,6 +17,7 @@ from splendor_photos.components import (
     FIRST_NOBLE,
     FIRST_TOKEN,
     NOBLE,
+    NOT_A_TOKEN,
 )
 from splendor_photos.images import (
     Image,
@@ -148,17 +149,14 @@ class PhotoReader:
         if not spots:
             return []
         cuts = np.stack([cut_stack(photo, spot.corners) for spot in spots])
-        chances = self._counter.run(None, {"images": normalize(cuts)})[0]
-        best = chances.argmax(axis=1)
-        return [
-            replace(
-                spot,
-                count=int(i) + 1,
-                counts=tuple(float(chance) for chance in row),
-                certainty=spot.certainty * float(row[i]),
-            )
-            for spot, row, i in zip(spots, chances, best, strict=True)
+        answers = self._counter.run(None, {"images": normalize(cuts)})
+        stacks = [
+            _stack(spot, counts, colors)
+            for spot, counts, colors in zip(spots, *answers, strict=True)
+            if colors.argmax() != NOT_A_TOKEN
         ]
+        # Only now the color is sure, so one stack may turn out to be found twice.
+        return _without_repeated(stacks)
 
 
 def _name(spot: Found, chances: Values) -> Found:
@@ -167,6 +165,17 @@ def _name(spot: Found, chances: Values) -> Found:
     kind = NOBLE if face >= FIRST_NOBLE else CARD
     certainty = spot.certainty * float(chances[face])
     return replace(spot, kind=kind, face=face, certainty=certainty)
+
+
+def _stack(spot: Found, counts: Values, colors: Values) -> Found:
+    color = int(colors.argmax())
+    return replace(
+        spot,
+        kind=FIRST_TOKEN + color,
+        count=int(counts.argmax()) + 1,
+        counts=tuple(float(chance) for chance in counts),
+        certainty=spot.certainty * float(counts.max() * colors[color]),
+    )
 
 
 def decode(data: bytes) -> Image:
@@ -200,7 +209,12 @@ def _locate(centers: Values, corners: Values, scale: float) -> list[Found]:
             places = (places / scale).astype(np.float32)
             anchor = (cell / scale).astype(np.float32)
             spots.append(Found(kind, places, certainty, anchor=anchor))
-    spots.sort(key=lambda spot: spot.certainty, reverse=True)
+    return _without_repeated(spots)
+
+
+def _without_repeated(spots: list[Found]) -> list[Found]:
+    """Keeps the most certain of those that show the same place."""
+    spots = sorted(spots, key=lambda spot: spot.certainty, reverse=True)
     kept: list[Found] = []
     for spot in spots:
         if not any(_is_same_place(spot, other) for other in kept):

@@ -4,6 +4,8 @@ CARDS = 90
 BACKS = 3
 NOBLES = 10
 TOKENS = 6
+NOT_A_TOKEN = TOKENS
+"""What the counter says instead of a color."""
 TALLEST_STACK = 7
 SUPPLY = {2: 4, 3: 5, 4: 7}
 """Tokens of each gem in play, by the number of players."""

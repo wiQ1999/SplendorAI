@@ -13,6 +13,9 @@ from splendor_photos.components import (
     FIRST_TOKEN,
     KINDS,
     NOBLE,
+    NOT_A_TOKEN,
+    TALLEST_STACK,
+    TOKENS,
 )
 from splendor_photos.images import (
     FACE_HEIGHT,
@@ -101,7 +104,7 @@ class FindsBoxes:
 
 
 class Says:
-    """Stands in for the reader and the counter."""
+    """Stands in for the reader."""
 
     def __init__(self, answer: int) -> None:
         self.answer = answer
@@ -110,6 +113,21 @@ class Says:
         self, outputs: list[str] | None, inputs: dict[str, NDArray[np.float32]]
     ) -> list[NDArray[np.float32]]:
         return [np.eye(FACES, dtype=np.float32)[[self.answer] * len(inputs["images"])]]
+
+
+class Counts:
+    """Stands in for the counter: three tokens of one color."""
+
+    def __init__(self, color: int) -> None:
+        self.color = color
+
+    def run(
+        self, outputs: list[str] | None, inputs: dict[str, NDArray[np.float32]]
+    ) -> list[NDArray[np.float32]]:
+        stacks = len(inputs["images"])
+        counts = np.eye(TALLEST_STACK, dtype=np.float32)[[2] * stacks]
+        colors = np.eye(TOKENS + 1, dtype=np.float32)[[self.color] * stacks]
+        return [counts, colors]
 
 
 def read_boxes(
@@ -121,7 +139,7 @@ def read_boxes(
     networks = {
         "detector": FindsBoxes(kind, boxes),
         "reader": Says(answer),
-        "counter": Says(answer),
+        "counter": Counts(answer),
     }
     monkeypatch.setattr(reader, "_open", lambda path: networks[path.stem])  # pyright: ignore
     # The boxes fill the photo, so that it is searched only once.
@@ -135,7 +153,15 @@ def test_reads_a_noble_that_looked_like_a_card(monkeypatch: pytest.MonkeyPatch) 
 
 def test_counts_a_stack_found_twice_only_once(monkeypatch: pytest.MonkeyPatch) -> None:
     tall, low = (100, 100, 900, 900), (100, 100, 900, 600)
-    assert len(read_boxes(monkeypatch, FIRST_TOKEN, [tall, low], 6)) == 1
+    (stack,) = read_boxes(monkeypatch, FIRST_TOKEN, [tall, low], 2)
+    assert (stack.kind, stack.count) == (FIRST_TOKEN + 2, 3)
+
+
+def test_leaves_out_what_only_looked_like_tokens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = (100, 100, 900, 900)
+    assert read_boxes(monkeypatch, FIRST_TOKEN, [box], NOT_A_TOKEN) == []
 
 
 def test_keeps_cards_that_lie_on_each_other(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -152,7 +178,7 @@ def test_looks_closer_at_a_small_part_of_the_photo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     detector = FindsWhite()
-    networks = {"detector": detector, "reader": Says(5), "counter": Says(5)}
+    networks = {"detector": detector, "reader": Says(5), "counter": Counts(5)}
     monkeypatch.setattr(reader, "_open", lambda path: networks[path.stem])  # pyright: ignore
     photo = np.zeros((3000, 4000, 3), np.uint8)
     photo[2000:2180, 3000:3120] = 255
