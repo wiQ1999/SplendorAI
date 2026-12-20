@@ -55,7 +55,7 @@ def train(settings: Settings, folder: Path, result: Path) -> None:
             names = _play(run, settings, generation, players)
             paths = [run.samples_path(i) for i in range(1, generation + 1)]
             booster, report = _fit(settings, paths, names)
-            _export(booster, model)
+            export(booster, model)
             (folder / f"importance-{generation}.json").write_text(
                 json.dumps(_importance(booster, names), indent=2) + "\n"
             )
@@ -148,7 +148,11 @@ def _fit(
     return booster, {"held_out_loss": loss, "samples": count}
 
 
-def _export(booster: lightgbm.Booster, path: Path) -> None:
+def export(booster: lightgbm.Booster, path: Path) -> None:
+    save_trees(cast(list[Tree], booster.dump_model()["tree_info"]), path)
+
+
+def save_trees(trees: list[Tree], path: Path) -> None:
     """Flattens all trees into lists of nodes; child `-n - 1` refers to leaf `n`."""
     features: list[int] = []
     thresholds: list[float] = []
@@ -169,7 +173,6 @@ def _export(booster: lightgbm.Booster, path: Path) -> None:
         right[index] = add(node["right_child"])
         return index
 
-    trees = cast(list[Tree], booster.dump_model()["tree_info"])
     roots = [add(tree["tree_structure"]) for tree in trees]
     save_file(
         {
