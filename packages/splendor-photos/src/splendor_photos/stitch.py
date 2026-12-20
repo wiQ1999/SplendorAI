@@ -29,6 +29,9 @@ _GAP = 120.0
 """Between photos that have nothing in common."""
 _UNLIKELY = 0.02
 _DOUBTFUL = 0.6
+_DOUBTFUL_STACK = 0.4
+"""Lower, as stacks are hard to see from afar. The person may remove a wrong one more
+easily than notice that one is missing."""
 
 type Vectors = NDArray[np.float64]
 
@@ -334,7 +337,8 @@ def _merge(group: list[_View], photos: int) -> list[Placed]:
 def _is_phantom(part: Placed, photos: int) -> bool:
     """Whether most photos deny that there is anything."""
     times = sum(place is not None for place in part.places)
-    return part.found.certainty < _DOUBTFUL and 2 * times < photos
+    limit = _DOUBTFUL_STACK if part.found.is_token else _DOUBTFUL
+    return part.found.certainty < limit and 2 * times < photos
 
 
 def _distance(cluster: list[_Sighting], other: _Sighting) -> float:

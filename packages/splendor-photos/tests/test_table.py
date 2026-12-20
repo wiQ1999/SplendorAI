@@ -220,9 +220,11 @@ def test_tokens_alone_show_where_players_sit() -> None:
 
 def test_what_only_one_photo_shows_is_doubted() -> None:
     photo = photo_of(board(), ABOVE)
-    phantom = photo_of([stack(4, 330, 0, 4, sure=0.4)], ABOVE)
+    phantom = photo_of([stack(4, 330, 0, 4, sure=0.3)], ABOVE)
     assert len(stitch([photo + phantom, photo, photo])) == len(board())
     assert len(stitch([photo + phantom])) == len(board()) + 1
+    likely = photo_of([stack(4, 330, 0, 4, sure=0.5)], ABOVE)
+    assert len(stitch([photo + likely, photo, photo])) == len(board()) + 1
 
 
 def test_counts_are_corrected_to_fit_the_game() -> None:
