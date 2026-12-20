@@ -9,13 +9,14 @@ from fastapi.staticfiles import StaticFiles
 from splendor_engine import CARDS, NOBLES
 
 from splendor_server.bots import available_kinds
-from splendor_server.photos import LARGEST_PHOTO, photo_reader, read_photo
+from splendor_server.photos import LARGEST_PHOTO, join_photos, photo_reader, read_photo
 from splendor_server.physical import PhysicalGame
 from splendor_server.schemas import (
     CardInfo,
     Catalog,
     GameState,
     Hints,
+    MapRequest,
     MoveRequest,
     NewGame,
     NewTable,
@@ -24,6 +25,7 @@ from splendor_server.schemas import (
     PositionRequest,
     Request,
     RevealRequest,
+    TableMap,
 )
 from splendor_server.session import GameSession, StaleVersionError, WrongTurnError
 from splendor_server.virtual import VirtualGame
@@ -101,6 +103,9 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
                 raise HTTPException(413, "photo_size")
         return await run_in_threadpool(read_photo, reader, bytes(data))
 
+    def map_table(request: MapRequest) -> TableMap:
+        return join_photos(request.photos, request.players)
+
     def create_game(new_game: NewGame) -> GameState:
         return add(VirtualGame(new_game.seats))
 
@@ -133,6 +138,7 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
 
     app.get("/api/catalog")(get_catalog)
     app.post("/api/photos")(read)
+    app.post("/api/photos/map")(map_table)
     app.post("/api/games", status_code=201)(create_game)
     app.get("/api/games/{game_id}")(get_game)
     app.post("/api/games/{game_id}/moves")(play)

@@ -26,6 +26,9 @@ type SeatName = Annotated[
 
 type TokenCount = Annotated[int, Field(ge=0, le=10)]
 type TableRow = Annotated[list[int | None], Field(min_length=4, max_length=4)]
+type PartKind = Literal["card", "covered", "back", "noble", "token"]
+type Corners = Annotated[list[tuple[float, float]], Field(min_length=4, max_length=4)]
+"""Clockwise from the top left corner of the thing itself."""
 type EffectKind = Literal[
     "finishes", "points", "noble", "noble_progress", "unlocks", "denies"
 ]
@@ -120,13 +123,17 @@ class NewTable(BaseModel):
 class PhotoPart(BaseModel):
     """Something recognised in a photo."""
 
-    kind: Literal["card", "back", "noble", "token"]
+    kind: PartKind
     id: int
-    """Card, tier of a back, noble or color of tokens."""
+    """Card, tier of a back, noble or color of tokens.
+
+    For a covered card it is any card with the same tier, bonus and points."""
     count: int
     """Tokens in the stack."""
+    counts: list[float]
+    """How likely a stack has 1, 2 and more tokens."""
     certainty: Annotated[float, Field(ge=0, le=1)]
-    corners: list[tuple[float, float]]
+    corners: Corners
     """In pixels of the photo."""
 
 
@@ -134,8 +141,35 @@ class PhotoReading(BaseModel):
     width: int
     height: int
     parts: list[PhotoPart]
-    table: list[TableRow]
-    """Face-up cards in rows, if the photo shows the shared table."""
+
+
+class MapRequest(BaseModel):
+    photos: Annotated[list[PhotoReading], Field(min_length=1, max_length=12)]
+    """Photos of the same table, read one by one."""
+    players: Annotated[int, Field(ge=2, le=4)]
+
+
+class MapPart(BaseModel):
+    """Something on the table, put together from all photos that show it."""
+
+    kind: PartKind
+    id: int
+    count: int
+    certainty: float
+    corners: Corners
+    """In millimetres, on a map seen from above."""
+    owner: int | None
+    """The player who has it, in the order of turns, or nobody."""
+    slot: tuple[int, int] | None
+    """Row and column of a card on the shared table, from the lowest tier."""
+    places: list[Corners | None]
+    """Where it is in each photo, if it was found there."""
+
+
+class TableMap(BaseModel):
+    width: float
+    height: float
+    parts: list[MapPart]
 
 
 class PositionRequest(Request):
