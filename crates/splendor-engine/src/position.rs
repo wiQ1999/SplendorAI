@@ -2,7 +2,7 @@ use std::fmt;
 
 use arrayvec::ArrayVec;
 
-use crate::card::{CardId, CardSet, NobleId, TIERS};
+use crate::card::{CardFace, CardId, CardSet, NobleId, TIERS};
 use crate::game::{GOLD_TOKENS, Game, Phase, WINNING_POINTS};
 use crate::gem::{GOLD, Tokens};
 use crate::player::{Player, Reserved};
@@ -24,6 +24,8 @@ pub struct Position {
 pub struct PlayerPosition {
     pub tokens: Tokens,
     pub cards: Vec<CardId>,
+    /// Bought cards whose cost is hidden, e.g. under other cards.
+    pub covered: Vec<CardFace>,
     pub reserved: Vec<Reserved>,
     pub nobles: Vec<NobleId>,
 }
@@ -64,7 +66,7 @@ impl fmt::Display for PositionError {
 impl std::error::Error for PositionError {}
 
 impl Position {
-    pub(crate) fn into_game(self) -> Result<Game, PositionError> {
+    pub(crate) fn into_game(mut self) -> Result<Game, PositionError> {
         let gems = match self.players.len() {
             2 => 4,
             3 => 5,
@@ -76,7 +78,8 @@ impl Position {
         }
 
         let bank = self.bank([gems, gems, gems, gems, gems, GOLD_TOKENS])?;
-        let unseen = self.unseen_cards()?;
+        let mut unseen = self.unseen_cards()?;
+        let guessed = self.guess_covered(&mut unseen)?;
         let deck_sizes = self.deck_sizes(unseen)?;
         let nobles = self.nobles_on_table()?;
         let players: ArrayVec<Player, 4> = self
@@ -91,6 +94,7 @@ impl Position {
             table: self.table,
             deck_sizes,
             unseen,
+            guessed,
             nobles,
             players,
             current: self.current_player,
@@ -146,6 +150,24 @@ impl Position {
             }
         }
         Ok(unseen)
+    }
+
+    /// Gives every covered card the identity of some unseen card that looks the same.
+    fn guess_covered(&mut self, unseen: &mut CardSet) -> Result<CardSet, PositionError> {
+        let mut guessed = CardSet::default();
+        for player in &mut self.players {
+            for face in player.covered.drain(..) {
+                let candidates = unseen.intersection(CardSet::with_face(face));
+                let id = candidates
+                    .iter()
+                    .next()
+                    .ok_or(PositionError::RepeatedCard)?;
+                unseen.remove(id);
+                guessed.insert(id);
+                player.cards.push(id);
+            }
+        }
+        Ok(guessed)
     }
 
     fn deck_sizes(&self, unseen: CardSet) -> Result<[u8; 3], PositionError> {

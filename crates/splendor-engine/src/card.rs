@@ -13,6 +13,24 @@ pub struct Card {
     pub cost: Gems,
 }
 
+/// What can still be seen of a card that lies under another one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CardFace {
+    pub tier: u8,
+    pub bonus: Gem,
+    pub points: u8,
+}
+
+impl Card {
+    pub fn face(&self) -> CardFace {
+        CardFace {
+            tier: self.tier,
+            bonus: self.bonus,
+            points: self.points,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Noble {
     pub requirement: Gems,
@@ -68,6 +86,15 @@ impl CardSet {
     pub fn of_tier(tier: u8) -> CardSet {
         let (start, len) = [(0, 40), (40, 30), (70, 20)][tier as usize - 1];
         CardSet(((1 << len) - 1) << start)
+    }
+
+    /// All cards that look the same when only their top can be seen.
+    pub fn with_face(face: CardFace) -> CardSet {
+        let mut cards = CardSet::default();
+        for id in CardSet::ALL.iter().filter(|id| id.card().face() == face) {
+            cards.insert(id);
+        }
+        cards
     }
 
     pub fn len(self) -> usize {

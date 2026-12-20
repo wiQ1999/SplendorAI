@@ -412,6 +412,7 @@ fn describe(game: &Game) -> Position {
     let player = |p: &Player| PlayerPosition {
         tokens: p.tokens,
         cards: p.cards.iter().collect(),
+        covered: Vec::new(),
         reserved: p.reserved.to_vec(),
         nobles: p.nobles.to_vec(),
     };
@@ -448,6 +449,68 @@ fn any_position_can_be_rebuilt_from_its_description() {
             }
         }
     }
+}
+
+/// Two players, of whom the first has bought cards with only their tops visible.
+fn position_with_covered(covered: &[CardId]) -> Position {
+    let (game, _) = new_game(2);
+    let mut position = describe(&game);
+    position.players[0].covered = covered.iter().map(|id| id.card().face()).collect();
+    position
+}
+
+#[test]
+fn covered_cards_count_without_their_cost() {
+    let game = Game::from_position(position_with_covered(&[id(0), id(0), id(41)])).unwrap();
+    assert_consistent(&game);
+    assert_eq!(game.players[0].bonuses, [3, 0, 0, 0, 0]);
+    assert_eq!(game.players[0].points, 3);
+    assert_eq!(game.guessed.len(), 3);
+}
+
+#[test]
+fn a_guess_gives_way_to_the_real_card() {
+    let mut game = Game::from_position(position_with_covered(&[id(0)])).unwrap();
+    let guess = game.guessed.iter().next().unwrap();
+    let face = guess.card().face();
+    game.play(mv("reserve 1/0")).unwrap();
+    assert!(game.possible_reveals().contains(guess));
+    game.reveal(guess).unwrap();
+    assert_consistent(&game);
+    assert_eq!(game.table[0][0], Some(guess));
+    let other = game.guessed.iter().next().unwrap();
+    assert_ne!(other, guess);
+    assert_eq!(other.card().face(), face);
+}
+
+#[test]
+fn a_certain_guess_cannot_turn_up_elsewhere() {
+    let only = id(41);
+    let mut position = position_with_covered(&[only]);
+    position.table[1] = [44, 45, 46, 48].map(|i| Some(id(i)));
+    let mut game = Game::from_position(position.clone()).unwrap();
+    game.play(mv("reserve 2/0")).unwrap();
+    assert!(!game.possible_reveals().contains(only));
+    position.players[1].covered.push(only.card().face());
+    let error = Game::from_position(position).unwrap_err();
+    assert_eq!(error, PositionError::RepeatedCard);
+}
+
+#[test]
+fn determinizing_tries_every_card_with_the_same_face() {
+    let game = Game::from_position(position_with_covered(&[id(0)])).unwrap();
+    let guess = game.guessed.iter().next().unwrap();
+    let mut seen = CardSet::default();
+    let mut rng = Pcg64::seed_from_u64(1);
+    for _ in 0..200 {
+        let mut guessed = game.clone();
+        guessed.determinize(&mut rng);
+        assert_consistent(&guessed);
+        guessed.guessed.iter().for_each(|id| seen.insert(id));
+    }
+    let mut possible = game.lookalikes(guess);
+    possible.insert(guess);
+    assert_eq!(seen, possible);
 }
 
 #[test]

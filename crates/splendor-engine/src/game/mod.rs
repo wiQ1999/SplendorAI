@@ -46,6 +46,9 @@ pub struct Game {
     pub(crate) deck_sizes: [u8; 3],
     /// Cards in the decks, plus reserved cards with an unknown identity.
     pub(crate) unseen: CardSet,
+    /// Bought cards of which only the face is known. Each stands for any unseen card with
+    /// the same face and gives way when that very card turns up elsewhere.
+    pub(crate) guessed: CardSet,
     pub(crate) nobles: ArrayVec<Option<NobleId>, 5>,
     pub(crate) players: ArrayVec<Player, 4>,
     pub(crate) current: usize,
@@ -111,6 +114,11 @@ impl Game {
 
     pub fn players(&self) -> &[Player] {
         &self.players
+    }
+
+    /// Bought cards of which only the face is known, not the cost.
+    pub fn guessed(&self) -> CardSet {
+        self.guessed
     }
 
     pub fn current_player(&self) -> usize {
@@ -256,7 +264,7 @@ impl Game {
     pub fn possible_reveals(&self) -> CardSet {
         match self.phase {
             Phase::Reveal(Reveal::Table { tier, .. } | Reveal::Reserved { tier }) => {
-                self.unseen_of_tier(tier)
+                self.possible_cards(tier)
             }
             _ => CardSet::default(),
         }
@@ -269,6 +277,7 @@ impl Game {
         if !self.possible_reveals().contains(id) {
             return Err(GameError::ImpossibleCard);
         }
+        self.release(id);
         self.unseen.remove(id);
         match reveal {
             Reveal::Table { tier, slot } => self.table[row(tier)][slot as usize] = Some(id),
@@ -282,7 +291,12 @@ impl Game {
     }
 
     pub fn reveal_random(&mut self, rng: &mut impl Rng) -> Result<(), GameError> {
-        let id = self.possible_reveals().choose(rng);
+        let id = match self.phase {
+            Phase::Reveal(Reveal::Table { tier, .. } | Reveal::Reserved { tier }) => {
+                self.unseen_of_tier(tier).choose(rng)
+            }
+            _ => None,
+        };
         self.reveal(id.ok_or(GameError::UnexpectedReveal)?)
     }
 
@@ -302,7 +316,7 @@ impl Game {
         let player = self.player();
         let mut cards = match player.reserved.get(index) {
             Some(reserved) if reserved.card.is_none() && self.phase == Phase::Action => {
-                self.unseen_of_tier(reserved.tier)
+                self.possible_cards(reserved.tier)
             }
             _ => CardSet::default(),
         };
@@ -324,16 +338,19 @@ impl Game {
         if matches!(self.phase, Phase::Reveal(_)) {
             return Err(GameError::UnexpectedReveal);
         }
-        let reserved = self
+        let tier = self
             .players
-            .get_mut(player)
-            .and_then(|p| p.reserved.get_mut(index))
+            .get(player)
+            .and_then(|p| p.reserved.get(index))
             .filter(|reserved| reserved.card.is_none())
-            .ok_or(GameError::UnexpectedReveal)?;
-        if id.card().tier != reserved.tier || !self.unseen.remove(id) {
+            .ok_or(GameError::UnexpectedReveal)?
+            .tier;
+        if !self.possible_cards(tier).contains(id) {
             return Err(GameError::ImpossibleCard);
         }
-        reserved.card = Some(id);
+        self.release(id);
+        self.unseen.remove(id);
+        self.players[player].reserved[index].card = Some(id);
         Ok(())
     }
 
@@ -353,8 +370,14 @@ impl Game {
         view
     }
 
-    /// Replaces unknown reserved cards with random ones consistent with the position.
+    /// Replaces unknown cards with random ones consistent with the position.
     pub fn determinize(&mut self, rng: &mut impl Rng) {
+        for id in self.guessed.iter() {
+            let mut candidates = self.lookalikes(id);
+            candidates.insert(id);
+            let other = candidates.choose(rng).expect("the card itself is possible");
+            self.swap_guess(id, other);
+        }
         for player in &mut self.players {
             for reserved in player.reserved.iter_mut().filter(|r| r.card.is_none()) {
                 let candidates = self.unseen.intersection(CardSet::of_tier(reserved.tier));
@@ -392,6 +415,45 @@ impl Game {
 
     fn unseen_of_tier(&self, tier: u8) -> CardSet {
         self.unseen.intersection(CardSet::of_tier(tier))
+    }
+
+    /// Cards of a tier that could turn up next, including guesses that can be changed.
+    fn possible_cards(&self, tier: u8) -> CardSet {
+        let mut cards = self.unseen_of_tier(tier);
+        let guessed = self.guessed.intersection(CardSet::of_tier(tier));
+        for id in guessed.iter().filter(|&id| !self.lookalikes(id).is_empty()) {
+            cards.insert(id);
+        }
+        cards
+    }
+
+    /// Unseen cards with the same face as the given one.
+    fn lookalikes(&self, id: CardId) -> CardSet {
+        self.unseen
+            .intersection(CardSet::with_face(id.card().face()))
+    }
+
+    /// Makes a card unseen again if it was only a guess.
+    fn release(&mut self, id: CardId) {
+        if self.guessed.contains(id)
+            && let Some(other) = self.lookalikes(id).iter().next()
+        {
+            self.swap_guess(id, other);
+        }
+    }
+
+    fn swap_guess(&mut self, id: CardId, other: CardId) {
+        if id == other {
+            return;
+        }
+        let owner = self.players.iter_mut().find(|p| p.cards.contains(id));
+        let cards = &mut owner.expect("a guessed card was bought").cards;
+        cards.remove(id);
+        cards.insert(other);
+        self.guessed.remove(id);
+        self.guessed.insert(other);
+        self.unseen.remove(other);
+        self.unseen.insert(id);
     }
 
     fn add_takes(&self, moves: &mut MoveList) {

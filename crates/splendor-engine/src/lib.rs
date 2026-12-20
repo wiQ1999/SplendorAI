@@ -9,7 +9,7 @@ mod moves;
 mod player;
 mod position;
 
-pub use card::{Card, CardId, CardSet, Noble, NobleId, TIERS};
+pub use card::{Card, CardFace, CardId, CardSet, Noble, NobleId, TIERS};
 pub use data::{CARDS, NOBLES};
 pub use error::GameError;
 pub use game::{Game, Phase, Reveal};
