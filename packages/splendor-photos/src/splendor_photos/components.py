@@ -12,7 +12,9 @@ GOLD_SUPPLY = 5
 # What the detector finds.
 CARD = 0
 NOBLE = 1
-FIRST_TOKEN = 2
+COVERED = 2
+"""A card under another one, with only its top in view."""
+FIRST_TOKEN = 3
 KINDS = FIRST_TOKEN + TOKENS
 
 # What the reader tells apart: cards, backs of the three decks and nobles.

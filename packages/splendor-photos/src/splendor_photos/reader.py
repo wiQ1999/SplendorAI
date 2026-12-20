@@ -11,6 +11,8 @@ from numpy.typing import NDArray
 
 from splendor_photos.components import (
     CARD,
+    CARDS,
+    COVERED,
     FIRST_BACK,
     FIRST_NOBLE,
     FIRST_TOKEN,
@@ -34,6 +36,8 @@ _CELL = 4
 _REPEATED = 0.5
 _SAME = 0.5
 """Two boxes around tokens of one color that overlap more show the same stack."""
+_SAME_EDGE = 0.12
+"""Of the height of a card. Less than any strip in which its points can be read."""
 _MARGIN = 0.15
 _LEAST_AREA = 5
 """Times the size of the largest part, as the detector misses what fills a picture."""
@@ -52,9 +56,15 @@ class Found:
     """In pixels of the photo. Cards start from their own top left corner."""
     certainty: float
     face: int = -1
-    """What a card or noble is, see `splendor_photos.components`."""
+    """What a card or noble is, see `splendor_photos.components`.
+
+    For a covered card it is the first of the cards that look the same from the top."""
     count: int = 1
     """Tokens in the stack."""
+    counts: tuple[float, ...] = ()
+    """How likely a stack has 1, 2 and more tokens."""
+    anchor: Points | None = None
+    """The point by which it was found, always in view."""
 
     @property
     def is_token(self) -> bool:
@@ -66,7 +76,12 @@ class Found:
 
     @property
     def center(self) -> Values:
-        return self.corners.mean(axis=0)
+        return self.corners.mean(axis=0) if self.anchor is None else self.anchor
+
+    @property
+    def top(self) -> Values:
+        """The middle of the upper edge, in view even when the rest is covered."""
+        return self.corners[:2].mean(axis=0)
 
 
 class _Session(Protocol):
@@ -76,8 +91,12 @@ class _Session(Protocol):
 
 
 class PhotoReader:
-    def __init__(self, folder: Path) -> None:
-        """Raises `FileNotFoundError` if a network is missing in the folder."""
+    def __init__(self, folder: Path, looks: list[tuple[int, int, int]]) -> None:
+        """`looks` gives the tier, bonus and points of every card.
+
+        Raises `FileNotFoundError` if a network is missing in the folder.
+        """
+        self._first_alike = [looks.index(look) for look in looks]
         self._detector, self._reader, self._counter = (
             _open(folder / f"{name}.onnx") for name in NETWORKS
         )
@@ -94,7 +113,10 @@ class PhotoReader:
                 if (spot.center < low).any() or (spot.center > high).any()
             ]
             closer = self._find(photo[top:bottom, left:right])
-            spots = outside + [replace(s, corners=s.corners + low) for s in closer]
+            spots = outside + [
+                replace(s, corners=s.corners + low, anchor=s.center + low)
+                for s in closer
+            ]
         flats = [spot for spot in spots if not spot.is_token]
         stacks = [spot for spot in spots if spot.is_token]
         return _doubt_repeated(self._name(photo, flats)) + self._count(photo, stacks)
@@ -109,17 +131,18 @@ class PhotoReader:
             return []
         cuts = np.stack([straighten(photo, spot.corners) for spot in spots])
         chances = self._reader.run(None, {"images": normalize(cuts)})[0]
-        best = chances.argmax(axis=1)
         return [
-            replace(
-                spot,
-                # Seen from an angle a noble may look like a card until it is read.
-                kind=NOBLE if i >= FIRST_NOBLE else CARD,
-                face=int(i),
-                certainty=spot.certainty * float(row[i]),
-            )
-            for spot, row, i in zip(spots, chances, best, strict=True)
+            self._name_covered(spot, row) if spot.kind == COVERED else _name(spot, row)
+            for spot, row in zip(spots, chances, strict=True)
         ]
+
+    def _name_covered(self, spot: Found, chances: Values) -> Found:
+        """Cards that differ only in their cost count together."""
+        alike = np.zeros(FIRST_NOBLE, np.float32)
+        np.add.at(alike, self._first_alike, chances[:CARDS])
+        alike[FIRST_BACK:] = chances[FIRST_BACK:FIRST_NOBLE]
+        face = int(alike.argmax())
+        return replace(spot, face=face, certainty=spot.certainty * float(alike[face]))
 
     def _count(self, photo: Image, spots: list[Found]) -> list[Found]:
         if not spots:
@@ -128,9 +151,22 @@ class PhotoReader:
         chances = self._counter.run(None, {"images": normalize(cuts)})[0]
         best = chances.argmax(axis=1)
         return [
-            replace(spot, count=int(i) + 1, certainty=spot.certainty * float(row[i]))
+            replace(
+                spot,
+                count=int(i) + 1,
+                counts=tuple(float(chance) for chance in row),
+                certainty=spot.certainty * float(row[i]),
+            )
             for spot, row, i in zip(spots, chances, best, strict=True)
         ]
+
+
+def _name(spot: Found, chances: Values) -> Found:
+    face = int(chances.argmax())
+    # Seen from an angle a noble may look like a card until it is read.
+    kind = NOBLE if face >= FIRST_NOBLE else CARD
+    certainty = spot.certainty * float(chances[face])
+    return replace(spot, kind=kind, face=face, certainty=certainty)
 
 
 def decode(data: bytes) -> Image:
@@ -162,7 +198,8 @@ def _locate(centers: Values, corners: Values, scale: float) -> list[Found]:
             places = corners[:, row, column].reshape(4, 2) + cell
             certainty = min(1.0, float(chances[row, column]) / _SURE_CHANCE)
             places = (places / scale).astype(np.float32)
-            spots.append(Found(kind, places, certainty))
+            anchor = (cell / scale).astype(np.float32)
+            spots.append(Found(kind, places, certainty, anchor=anchor))
     spots.sort(key=lambda spot: spot.certainty, reverse=True)
     kept: list[Found] = []
     for spot in spots:
@@ -194,6 +231,10 @@ def _is_same_place(one: Found, other: Found) -> bool:
         return False
     if one.is_token and one.kind == other.kind and _overlap(one, other) > _SAME:
         return True
+    if COVERED in (one.kind, other.kind):
+        # Cards in a column differ in the place of their upper edge.
+        height = cv2.norm(other.corners[3], other.corners[0])
+        return cv2.norm(one.top, other.top) < _SAME_EDGE * height
     sides = other.corners.max(axis=0) - other.corners.min(axis=0)
     distance = float(np.linalg.norm(one.center - other.center))
     return distance < 0.25 * float(sides.min())
@@ -212,30 +253,11 @@ def _doubt_repeated(flats: list[Found]) -> list[Found]:
     seen: set[int] = set()
     result: list[Found] = []
     for spot in sorted(flats, key=lambda spot: spot.certainty, reverse=True):
-        if spot.face in seen and not spot.is_back:
+        if spot.kind == COVERED or spot.is_back:
+            result.append(spot)
+            continue
+        if spot.face in seen:
             spot = replace(spot, certainty=min(spot.certainty, _REPEATED))
         seen.add(spot.face)
         result.append(spot)
     return result
-
-
-def arrange(found: list[Found], tiers: list[int]) -> list[list[int | None]]:
-    """Puts cards into 3 rows of 4, from the lowest tier, as they lie on the table.
-
-    `tiers` gives the tier of every card. Empty places end up on the right.
-    """
-    cards = [spot for spot in found if spot.kind == CARD and not spot.is_back]
-    rows: list[list[int | None]] = []
-    if cards:
-        rightwards = np.sum([c.corners[1] - c.corners[0] for c in cards], axis=0)
-    else:
-        rightwards = np.array([1.0, 0.0])
-    for tier in (1, 2, 3):
-        row: dict[int, Found] = {}
-        for card in cards:
-            if tiers[card.face] == tier and len(row) < 4:
-                row.setdefault(card.face, card)
-        ordered = sorted(row.values(), key=lambda c: float(c.center @ rightwards))
-        faces: list[int | None] = [card.face for card in ordered]
-        rows.append(faces + [None] * (4 - len(faces)))
-    return rows

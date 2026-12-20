@@ -7,8 +7,8 @@ from numpy.typing import NDArray
 from splendor_photos import reader
 from splendor_photos.components import (
     CARD,
+    COVERED,
     FACES,
-    FIRST_BACK,
     FIRST_NOBLE,
     FIRST_TOKEN,
     KINDS,
@@ -22,14 +22,9 @@ from splendor_photos.images import (
     fit,
     straighten,
 )
-from splendor_photos.reader import Found, PhotoReader, arrange, decode
+from splendor_photos.reader import Found, PhotoReader, decode
 
-
-def card(face: int, x: float, y: float, upside_down: bool = False) -> Found:
-    corners = np.array([[0, 0], [60, 0], [60, 90], [0, 90]], np.float32)
-    if upside_down:
-        corners = np.roll(corners, 2, axis=0)
-    return Found(CARD, corners + np.array([x, y], np.float32), 1.0, face)
+LOOKS = [(1, card // 10, 0) for card in range(90)]
 
 
 def test_straightens_a_card() -> None:
@@ -53,20 +48,6 @@ def test_fits_a_photo_for_the_detector() -> None:
     small, scale = fit(np.zeros((3000, 4000, 3), np.uint8), 1024)
     assert small.shape == (768, 1024, 3)
     assert abs(scale - 0.256) < 1e-6
-
-
-def test_arranges_cards_in_rows_by_tier_and_place() -> None:
-    tiers = [1] * 40 + [2] * 30 + [3] * 20
-    found = [card(5, 200, 300), card(2, 100, 310), card(75, 100, 0)]
-    found.append(card(FIRST_BACK, 0, 300))
-    found.append(Found(FIRST_TOKEN, found[0].corners, 1.0))
-    rows = arrange(found, tiers)
-    assert rows == [[2, 5, None, None], [None] * 4, [75, None, None, None]]
-
-
-def test_arranges_cards_photographed_from_the_other_side() -> None:
-    found = [card(5, 200, 300, upside_down=True), card(2, 100, 300, upside_down=True)]
-    assert arrange(found, [1] * 90)[0] == [5, 2, None, None]
 
 
 def test_rejects_files_that_are_not_photos() -> None:
@@ -144,7 +125,7 @@ def read_boxes(
     }
     monkeypatch.setattr(reader, "_open", lambda path: networks[path.stem])  # pyright: ignore
     # The boxes fill the photo, so that it is searched only once.
-    return PhotoReader(Path()).read(np.zeros((1024, 1024, 3), np.uint8))
+    return PhotoReader(Path(), LOOKS).read(np.zeros((1024, 1024, 3), np.uint8))
 
 
 def test_reads_a_noble_that_looked_like_a_card(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,6 +143,11 @@ def test_keeps_cards_that_lie_on_each_other(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(read_boxes(monkeypatch, CARD, piled, 5)) == 2
 
 
+def test_names_a_covered_card_only_by_its_top(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = read_boxes(monkeypatch, COVERED, [(100, 100, 900, 900)], 17)
+    assert [(spot.kind, spot.face) for spot in found] == [(COVERED, 10)]
+
+
 def test_looks_closer_at_a_small_part_of_the_photo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -170,7 +156,7 @@ def test_looks_closer_at_a_small_part_of_the_photo(
     monkeypatch.setattr(reader, "_open", lambda path: networks[path.stem])  # pyright: ignore
     photo = np.zeros((3000, 4000, 3), np.uint8)
     photo[2000:2180, 3000:3120] = 255
-    found = PhotoReader(Path()).read(photo)
+    found = PhotoReader(Path(), LOOKS).read(photo)
     assert [spot.face for spot in found] == [5]
     assert np.allclose(found[0].corners[0], [3000, 2000], atol=2)
     assert detector.sides[1] > 4 * detector.sides[0]
