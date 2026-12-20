@@ -1,5 +1,6 @@
 //! Splendor bots. Every bot sees only what its player would see at the table.
 
+pub mod choices;
 mod effects;
 pub mod encoding;
 mod error;
@@ -7,6 +8,7 @@ mod evaluator;
 mod evolved;
 pub mod features;
 mod greedy;
+mod habit;
 mod heuristic;
 mod mcts;
 mod network;
@@ -19,13 +21,14 @@ pub use effects::{Effect, effects};
 pub use error::ModelError;
 pub use evaluator::{Evaluation, Evaluator, HeuristicEvaluator};
 pub use greedy::Greedy;
+pub use habit::Habit;
 pub use heuristic::Weights;
 pub use mcts::{Budget, Mcts};
 pub use network::{Network, PolicyBot};
 pub use random::Random;
 pub use search::{MoveStats, Noise, SearchBot, SearchResult, SearchSettings, search};
 pub use spec::BotSpec;
-pub use trees::{TreeBot, Trees};
+pub use trees::{RuleBot, TreeBot, Trees};
 
 use splendor_engine::{Game, Move};
 

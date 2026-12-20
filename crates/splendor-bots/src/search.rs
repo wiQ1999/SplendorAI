@@ -9,7 +9,7 @@ use splendor_engine::{Game, Move, Phase};
 
 use crate::encoding::{Action, SEATS, legal_actions};
 use crate::evaluator::Evaluator;
-use crate::{Bot, Budget, RankedMove};
+use crate::{Bot, Budget, Habit, RankedMove};
 
 const ROOT: usize = 0;
 
@@ -21,6 +21,8 @@ pub struct SearchSettings {
     pub first_visit_penalty: f32,
     /// Random change of the priors of the first move, used only for training.
     pub noise: Option<Noise>,
+    /// Not used by the player to move. The others may, also later in the search.
+    pub given_up: Option<Habit>,
 }
 
 impl Default for SearchSettings {
@@ -29,6 +31,7 @@ impl Default for SearchSettings {
             exploration: 0.5,
             first_visit_penalty: 0.2,
             noise: None,
+            given_up: None,
         }
     }
 }
@@ -127,7 +130,10 @@ impl Tree<'_> {
                 chances[..rewards.len()].copy_from_slice(&rewards);
                 break chances;
             }
-            let actions = legal_actions(&game);
+            let mut actions = legal_actions(&game);
+            if let (ROOT, Some(habit)) = (node, self.settings.given_up) {
+                actions = habit.give_up(view, actions);
+            }
             if let [forced] = actions[..] {
                 advance(&mut game, forced.mv, rng);
                 continue;
@@ -299,12 +305,16 @@ impl SearchBot {
 impl Bot for SearchBot {
     fn rank(&mut self, view: &Game) -> Vec<RankedMove> {
         let moves = view.legal_moves();
-        if moves.len() <= 1 {
-            let only = |mv| RankedMove {
-                mv,
+        let mut actions = legal_actions(view);
+        if let Some(habit) = self.settings.given_up {
+            actions = habit.give_up(view, actions);
+        }
+        if actions.len() <= 1 {
+            let only = |action: Action| RankedMove {
+                mv: action.mv,
                 win_chance: None,
             };
-            return moves.into_iter().map(only).collect();
+            return actions.into_iter().map(only).collect();
         }
 
         let seeds: Vec<u64> = (0..self.threads).map(|_| self.rng.random()).collect();

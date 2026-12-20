@@ -6,13 +6,15 @@ use rand_pcg::Pcg64;
 use safetensors::{Dtype, SafeTensors};
 use splendor_engine::{Game, Phase};
 
+use crate::choices::{CHOICE_NUMBERS, describe_choice};
 use crate::encoding::legal_actions;
 use crate::evaluator::ranked_by_prior;
 use crate::features::{NUMBERS, describe};
 use crate::network::floats;
 use crate::{Bot, ModelError, RankedMove};
 
-/// Gradient-boosted trees that predict the chance of winning from `features::describe`.
+/// Decision trees whose answers add up. They predict the chance of winning from
+/// `features::describe`, or how good a move is from `choices::describe_choice`.
 ///
 /// All trees share flat lists of nodes. A negative child `-n - 1` refers to leaf `n`.
 pub struct Trees {
@@ -61,15 +63,15 @@ impl Trees {
                 .all(|children| children.iter().all(exists))
     }
 
-    /// Log-odds of winning.
-    pub fn predict(&self, values: &[f32; NUMBERS]) -> f32 {
+    /// Log-odds of winning, or the rating of a move.
+    pub fn predict(&self, values: &[f32]) -> f32 {
         self.roots
             .iter()
             .map(|&root| self.follow(root, values))
             .sum()
     }
 
-    fn follow(&self, root: i32, values: &[f32; NUMBERS]) -> f32 {
+    fn follow(&self, root: i32, values: &[f32]) -> f32 {
         let mut node = root;
         while let Ok(id) = usize::try_from(node) {
             let goes_left = values[self.features[id] as usize] <= self.thresholds[id];
@@ -132,6 +134,32 @@ impl Bot for TreeBot {
         ranked
     }
 }
+
+/// Rates each move with a small tree that a person could follow.
+pub struct RuleBot {
+    trees: Arc<Trees>,
+    rng: Pcg64,
+}
+
+impl RuleBot {
+    pub fn new(trees: Arc<Trees>, seed: u64) -> Self {
+        RuleBot {
+            trees,
+            rng: Pcg64::seed_from_u64(seed),
+        }
+    }
+}
+
+impl Bot for RuleBot {
+    fn rank(&mut self, view: &Game) -> Vec<RankedMove> {
+        let actions = legal_actions(view);
+        let rate = |mv| self.trees.predict(&describe_choice(view, mv));
+        let ratings: Vec<f32> = actions.iter().map(|action| rate(action.mv)).collect();
+        ranked_by_prior(&actions, &ratings, &mut self.rng)
+    }
+}
+
+const _: () = assert!(CHOICE_NUMBERS <= NUMBERS, "`is_consistent` allows NUMBERS");
 
 fn logistic(log_odds: f32) -> f32 {
     1.0 / (1.0 + (-log_odds).exp())
