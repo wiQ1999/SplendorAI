@@ -40,6 +40,7 @@ uv run splendor                            # start the app, add --lan for other 
 cargo build --release -p splendor-lab      # needed before training and its tests
 cd training; uv run pytest                 # training tests; also: ruff, pyright
 cd training; uv run train <method>         # trees, imitation, ppo or alphazero
+cd training; uv run python -m splendor_training.strategy   # how the strongest bot plays
 cd training; uv run python -m splendor_training.photos --parts <folder>   # photo networks
 cd training; uv run python -m splendor_training.photos.evaluate --photos <folder> --labels <folder>   # accuracy on real photos
 ```
@@ -56,6 +57,7 @@ cd training; uv run python -m splendor_training.photos.evaluate --photos <folder
 - Never use `Any` in type annotations — pyright runs in strict mode.
 - Write readable code; comment only what the code cannot express.
 - `splendor_photos/images.py` prepares the input of the photo networks in training and in the app. Changing it invalidates them.
+- `web/src/strategy.json` is written by `splendor_training.strategy.publish`; never edit it by hand.
 - Models in `models/` are stored in Git LFS.
 - Never commit scans or photos of game components — the artwork is copyrighted.
 - Code, documentation and app text are in English; keep app text ready for translation.
@@ -69,5 +71,6 @@ Read these before working on the relevant area:
 | `docs/game-rules.md` | Implementing or modifying any game logic |
 | `docs/architecture.md` | Changing the engine, package boundaries or dependencies |
 | `docs/ai-lab.md` | Training, comparing or adding bots |
+| `docs/strategy-guide.md` | Changing the advice in the app; update both together |
 | `docs/photo-reading.md` | Training or measuring photo reading |
 | `docs/decisions/20261218-project-vision.md` | Starting a new stage or choosing technology |
