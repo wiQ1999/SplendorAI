@@ -23,6 +23,7 @@ _SIZES = {
     "nobles": NOBLE_SIZE,
     "tokens": (2 * TOKEN_RADIUS, 2 * TOKEN_RADIUS),
 }
+GEMS = ("diamond", "sapphire", "emerald", "ruby", "onyx", "gold")
 _COUNTS = {"cards": CARDS, "backs": BACKS, "nobles": NOBLES, "tokens": TOKENS}
 # Diamond, sapphire, emerald, ruby, onyx and gold, as blue, green and red.
 _COLORS = [
@@ -37,6 +38,7 @@ class StackPhoto:
 
     picture: Image
     count: int
+    color: int
 
     @property
     def width(self) -> float:
@@ -69,7 +71,8 @@ def load(folder: Path) -> Components:
     """Reads pictures named `cards/00.png`, `nobles/00.png` and so on.
 
     The folders `surfaces` and `surroundings` are optional and hold any pictures.
-    So is `stacks`, with names that begin with the number of tokens, like `5_red.jpg`.
+    So is `stacks`, with names like `5_ruby_1.jpg` that begin
+    with the number of tokens and their color.
     """
     pictures = {
         name: [_read(folder / name / f"{i:02}.png", name) for i in range(count)]
@@ -80,7 +83,7 @@ def load(folder: Path) -> Components:
         for name in ("surfaces", "surroundings")
     }
     stacks = [
-        StackPhoto(_open(path), int(path.name[0]))
+        StackPhoto(_open(path), int(path.name[0]), GEMS.index(path.name.split("_")[1]))
         for path in sorted((folder / "stacks").glob("*"))
     ]
     return Components(**pictures, **scenery, stacks=stacks)

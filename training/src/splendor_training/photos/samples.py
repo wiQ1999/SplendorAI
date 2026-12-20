@@ -14,6 +14,7 @@ from splendor_photos.components import (
     FIRST_NOBLE,
     FIRST_TOKEN,
     KINDS,
+    NOT_A_TOKEN,
     TALLEST_STACK,
     TOKENS,
 )
@@ -35,7 +36,7 @@ from splendor_training.photos.components import (
     TOKEN_RADIUS,
     Components,
 )
-from splendor_training.photos.effects import Random, photograph
+from splendor_training.photos.effects import Random, photograph, random_part
 from splendor_training.photos.networks import CELL
 from splendor_training.photos.scenes import (
     Flat,
@@ -50,6 +51,9 @@ type Sample = tuple[Tensor, ...]
 
 _HOW_OFTEN = (0.26, 0.18, 0.16, 0.13, 0.1, 0.08, 0.09)
 """Stacks of 1 to 7 tokens. Players mostly have low ones."""
+UNKNOWN = -100
+"""Tells the training not to learn from a missing answer."""
+_NO_STACK = 0.08
 _REAL_STACKS = 0.35
 """How often the counter learns from a photographed stack, if there are any."""
 
@@ -169,9 +173,21 @@ def _hide_corner(rng: Random, cut: Image) -> None:
 
 
 def counter_sample(rng: Random, parts: Components) -> Sample:
-    """A stack of tokens as the detector would cut it out."""
-    if parts.stacks and rng.random() < _REAL_STACKS:
-        return _real_stack(rng, parts)
+    """A stack of tokens as the detector would cut it out, or something else."""
+    kind = rng.random()
+    if kind < _NO_STACK:
+        cut, count, color = _something_else(rng, parts), UNKNOWN, NOT_A_TOKEN
+    elif parts.stacks and kind < _NO_STACK + _REAL_STACKS:
+        cut, count, color = _real_stack(rng, parts)
+    else:
+        cut, count, color = _composed_stack(rng, parts)
+    if rng.random() < 0.2:
+        # Far stacks are out of focus when the phone focuses on near ones.
+        cut = cv2.GaussianBlur(cut, (0, 0), rng.uniform(1, 8)).astype(np.uint8)
+    return _tensor(cut), torch.tensor(count), torch.tensor(color)
+
+
+def _composed_stack(rng: Random, parts: Components) -> tuple[Image, int, int]:
     count = int(rng.choice(len(_HOW_OFTEN), p=_HOW_OFTEN)) + 1
     layout = Layout(stacks=[random_stack(rng, int(rng.integers(TOKENS)), 0, 0, count)])
     for _ in range(int(rng.integers(0, 4))):
@@ -184,14 +200,14 @@ def counter_sample(rng: Random, parts: Components) -> Sample:
         x, y = rng.uniform(-110, 110, 2)
         angle = rng.uniform(-np.pi, np.pi)
         layout.flats.append(Flat(int(rng.integers(FACES)), x, y, angle))
-    scale = float(np.exp(rng.uniform(np.log(1.8), np.log(6))))
+    scale = float(np.exp(rng.uniform(np.log(1.0), np.log(6))))
     side = int(120 * scale)
     camera = _anywhere_in_view(rng, scale, side)
     photo, items = render(rng, parts, layout, camera, (side, side))
     middle = side / 2
     stacks = [item for item in items if item.kind >= FIRST_TOKEN]
     if not stacks:
-        return counter_sample(rng, parts)
+        return _composed_stack(rng, parts)
     item = min(
         stacks, key=lambda item: float(np.abs(item.corners.mean(axis=0) - middle).sum())
     )
@@ -200,12 +216,22 @@ def counter_sample(rng: Random, parts: Components) -> Sample:
     stretch = 1.03 + rng.normal(0, 0.06)
     center = item.corners.mean(axis=0)
     corners = (item.corners - center) * stretch + center + shake
-    return _tensor(cut_stack(photo, corners.astype(np.float32))), torch.tensor(
-        item.count - 1
+    cut = cut_stack(photo, corners.astype(np.float32))
+    return cut, item.count - 1, item.kind - FIRST_TOKEN
+
+
+def _something_else(rng: Random, parts: Components) -> Image:
+    """A part of a card, of the table or of what can be seen around it."""
+    side = int(rng.integers(30, 400))
+    others = parts.surfaces + parts.surroundings + parts.faces
+    picture = others[int(rng.integers(len(others)))]
+    return cut_stack(
+        photograph(random_part(rng, picture, (side, side)), rng),
+        np.array([[0, 0], [side, 0], [side, side], [0, side]], np.float32),
     )
 
 
-def _real_stack(rng: Random, parts: Components) -> Sample:
+def _real_stack(rng: Random, parts: Components) -> tuple[Image, int, int]:
     """A photographed stack, seen in other light, smaller and a little turned."""
     highest = int(rng.integers(1, TALLEST_STACK + 1))
     alike = [stack for stack in parts.stacks if stack.count == highest]
@@ -223,15 +249,16 @@ def _real_stack(rng: Random, parts: Components) -> Sample:
     small = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     size = (small.shape[1], small.shape[0])
     small = cv2.warpAffine(small, turn, size, borderMode=cv2.BORDER_REPLICATE)
+    color = stack.color
     if rng.random() < 0.3:
-        small = small[..., rng.permutation(3)]
+        small, color = small[..., rng.permutation(3)], UNKNOWN
     photo = photograph(small.astype(np.uint8), rng)
     sides = np.array([stack.width, stack.height]) * scale
     stretch = 1.03 + rng.normal(0, 0.06)
     center = middle * scale + rng.normal(0, 0.04, 2) * sides
     signs = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) / 2
     corners = (center + signs * sides * stretch).astype(np.float32)
-    return _tensor(cut_stack(photo, corners)), torch.tensor(stack.count - 1)
+    return cut_stack(photo, corners), stack.count - 1, color
 
 
 def _anywhere_in_view(rng: Random, scale: float, side: int) -> Camera:

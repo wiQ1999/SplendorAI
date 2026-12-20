@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import torch
-from splendor_photos.components import FACES, TALLEST_STACK
+from splendor_photos.components import FACES, TALLEST_STACK, TOKENS
 from splendor_photos.images import FACE_HEIGHT, FACE_WIDTH, STACK_SIZE
 from torch import Tensor, nn
 from torch.utils.data import DataLoader
@@ -88,7 +88,7 @@ def train(
         images, *targets = [t.to(device, non_blocking=True) for t in next(batches)]
         # Plain 32-bit numbers: on a GTX 1650 the 16-bit ones are slower and overflow.
         output = network(to_input(images))
-        loss = _loss(output, targets)
+        loss = _loss(name, output, targets)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(network.parameters(), 5.0)
@@ -98,7 +98,9 @@ def train(
         total += loss.item()
         seen += 1
         if isinstance(output, Tensor):
-            right += (output.argmax(1) == targets[0]).float().mean().item()
+            answers = output[:, :TALLEST_STACK] if name == "counter" else output
+            known = targets[0] >= 0
+            right += (answers.argmax(1) == targets[0])[known].float().mean().item()
         if step % _REPORT_EVERY == 0 or step == steps:
             report = {
                 "network": name, "step": step, "loss": round(total / seen, 4),
@@ -134,13 +136,26 @@ def to_input(images: Tensor) -> Tensor:
 def _create(name: str) -> nn.Module:
     if name == "detector":
         return Detector()
-    return classifier(FACES if name == "reader" else TALLEST_STACK)
+    return classifier(FACES if name == "reader" else TALLEST_STACK + TOKENS + 1)
 
 
-def _loss(output: Tensor | tuple[Tensor, Tensor], targets: list[Tensor]) -> Tensor:
-    if isinstance(output, Tensor):
-        return nn.functional.cross_entropy(output, targets[0], label_smoothing=0.02)
-    return detector_loss(output, targets[0], targets[1])
+def _loss(
+    name: str, output: Tensor | tuple[Tensor, Tensor], targets: list[Tensor]
+) -> Tensor:
+    if not isinstance(output, Tensor):
+        return detector_loss(output, targets[0], targets[1])
+    if name == "counter":
+        parts = zip(_counts_and_colors(output), targets, strict=True)
+        losses = [
+            nn.functional.cross_entropy(answers, target, label_smoothing=0.02)
+            for answers, target in parts
+        ]
+        return losses[0] + 0.5 * losses[1]
+    return nn.functional.cross_entropy(output, targets[0], label_smoothing=0.02)
+
+
+def _counts_and_colors(output: Tensor) -> tuple[Tensor, Tensor]:
+    return output[:, :TALLEST_STACK], output[:, TALLEST_STACK:]
 
 
 def _export(name: str, network: nn.Module, path: Path) -> None:
@@ -148,12 +163,22 @@ def _export(name: str, network: nn.Module, path: Path) -> None:
         # The app needs chances, and training needs raw numbers.
         network = nn.Sequential(network, _Chances())
         export(network, torch.zeros(1, 3, 256, 320), path, ["centers", "corners"], True)
+    elif name == "counter":
+        network = nn.Sequential(network, _CountsAndColors())
+        example = torch.zeros(1, 3, STACK_SIZE, STACK_SIZE)
+        export(network, example, path, ["counts", "colors"], False)
     else:
-        size = (FACE_HEIGHT, FACE_WIDTH) if name == "reader" else (STACK_SIZE,) * 2
         network = nn.Sequential(network, nn.Softmax(dim=1))
-        export(network, torch.zeros(1, 3, *size), path, ["chances"], False)
+        example = torch.zeros(1, 3, FACE_HEIGHT, FACE_WIDTH)
+        export(network, example, path, ["chances"], False)
 
 
 class _Chances(nn.Module):
     def forward(self, output: tuple[Tensor, Tensor]) -> tuple[Tensor, Tensor]:
         return torch.sigmoid(output[0]), output[1]
+
+
+class _CountsAndColors(nn.Module):
+    def forward(self, output: Tensor) -> tuple[Tensor, Tensor]:
+        counts, colors = _counts_and_colors(output)
+        return counts.softmax(dim=1), colors.softmax(dim=1)

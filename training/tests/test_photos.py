@@ -5,7 +5,14 @@ import cv2
 import numpy as np
 import pytest
 import torch
-from splendor_photos.components import CARD, CARDS, COVERED, FIRST_TOKEN, KINDS
+from splendor_photos.components import (
+    CARD,
+    CARDS,
+    COVERED,
+    FIRST_TOKEN,
+    KINDS,
+    NOT_A_TOKEN,
+)
 from splendor_photos.images import normalize
 
 from splendor_training.photos import components
@@ -13,6 +20,7 @@ from splendor_training.photos.camera import aim
 from splendor_training.photos.components import Components, StackPhoto
 from splendor_training.photos.networks import CELL
 from splendor_training.photos.samples import (
+    UNKNOWN,
     counter_sample,
     detector_target,
     reader_sample,
@@ -85,11 +93,15 @@ def test_whole_games_contain_covered_cards(parts: Components) -> None:
 
 def test_photographed_stack_becomes_a_sample(parts: Components) -> None:
     picture = np.full((200, 160, 3), 90, np.uint8)
-    stacks = [StackPhoto(picture, count) for count in range(1, 8)]
+    stacks = [StackPhoto(picture, count, 3) for count in range(1, 8)]
     rng = np.random.default_rng(4)
-    for _ in range(10):
-        image, count = counter_sample(rng, replace(parts, stacks=stacks))
-        assert image.shape == (224, 224, 3) and 0 <= int(count) < 7
+    colors = set[int]()
+    for _ in range(40):
+        image, count, color = counter_sample(rng, replace(parts, stacks=stacks))
+        assert image.shape == (224, 224, 3)
+        assert 0 <= int(count) < 7 or (int(count), int(color)) == (UNKNOWN, NOT_A_TOKEN)
+        colors.add(int(color))
+    assert {3, UNKNOWN, NOT_A_TOKEN} <= colors
 
 
 def test_detector_target_points_back_at_corners(parts: Components) -> None:
@@ -109,7 +121,7 @@ def test_detector_target_points_back_at_corners(parts: Components) -> None:
 
 def test_training_and_the_app_prepare_images_alike(parts: Components) -> None:
     rng = np.random.default_rng(2)
-    for image, _ in (reader_sample(rng, parts), counter_sample(rng, parts)):
+    for image, *_ in (reader_sample(rng, parts), counter_sample(rng, parts)):
         prepared = to_input(image[None])[0]
         assert torch.allclose(
             prepared, torch.from_numpy(normalize(image.numpy())), atol=1e-4
