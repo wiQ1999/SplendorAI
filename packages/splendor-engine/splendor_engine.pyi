@@ -15,9 +15,14 @@ type _Phase = Literal[
     "action", "reveal", "return_tokens", "choose_noble", "finished", "stalemate"
 ]
 
-# Tokens, owned cards, reserved cards as (tier, card, hidden) and nobles.
+# Tokens, owned cards, covered cards as (tier, bonus, points), reserved cards as
+# (tier, card, hidden) and nobles.
 type _PlayerPosition = tuple[
-    list[int], list[int], list[tuple[int, int | None, bool]], list[int]
+    list[int],
+    list[int],
+    list[tuple[int, int, int]],
+    list[tuple[int, int | None, bool]],
+    list[int],
 ]
 type _EffectKind = Literal[
     "finishes", "points", "noble", "noble_progress", "unlocks", "denies"
@@ -66,6 +71,9 @@ class Player:
     def points(self) -> int: ...
     @property
     def cards(self) -> list[int]: ...
+    @property
+    def covered(self) -> list[tuple[int, int, int]]:
+        """Tier, bonus and points of bought cards whose cost is not known."""
     @property
     def reserved(self) -> list[Reserved]: ...
     @property
@@ -120,7 +128,7 @@ class Game:
     def view(self, observer: int) -> Game:
         """The position without opponents' blind reservations."""
     def determinize(self) -> None:
-        """Replace unknown reserved cards with random possible ones."""
+        """Replace unknown cards with random possible ones."""
     def copy(self) -> Game: ...
     def rewards(self) -> list[float] | None: ...
 

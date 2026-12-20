@@ -53,12 +53,20 @@ pub struct Player {
     bonuses: [u32; 5],
     points: u8,
     cards: Vec<usize>,
+    covered: Vec<(u8, usize, u8)>,
     reserved: Vec<Reserved>,
     nobles: Vec<usize>,
 }
 
-impl From<&rules::Player> for Player {
-    fn from(player: &rules::Player) -> Self {
+impl Player {
+    /// Cards in `guessed` are described only by what can be seen of them.
+    pub fn new(player: &rules::Player, guessed: rules::CardSet) -> Self {
+        let (covered, known): (Vec<_>, Vec<_>) =
+            player.cards.iter().partition(|&id| guessed.contains(id));
+        let covered = covered.into_iter().map(|id| {
+            let face = id.card().face();
+            (face.tier, face.bonus as usize, face.points)
+        });
         let reserved = player.reserved.iter().map(|reserved| Reserved {
             tier: reserved.tier,
             card: reserved.card.map(rules::CardId::index),
@@ -68,7 +76,8 @@ impl From<&rules::Player> for Player {
             tokens: widen(&player.tokens),
             bonuses: widen(&player.bonuses),
             points: player.points,
-            cards: player.cards.iter().map(rules::CardId::index).collect(),
+            cards: known.into_iter().map(rules::CardId::index).collect(),
+            covered: covered.collect(),
             reserved: reserved.collect(),
             nobles: player.nobles.iter().map(|id| id.index()).collect(),
         }

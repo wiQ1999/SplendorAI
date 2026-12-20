@@ -39,7 +39,9 @@ def test_invalid_input_raises_value_error() -> None:
 
 
 def physical_game(table: list[list[int | None]]) -> Game:
-    newcomer = ([0] * 6, list[int](), list[tuple[int, int | None, bool]](), list[int]())
+    covered = list[tuple[int, int, int]]()
+    reserved = list[tuple[int, int | None, bool]]()
+    newcomer = ([0] * 6, list[int](), covered, reserved, list[int]())
     return Game.from_position([newcomer, newcomer], table, [0, 1, 2], 0, 0, seed=0)
 
 

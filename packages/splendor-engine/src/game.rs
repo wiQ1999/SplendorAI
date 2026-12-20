@@ -6,10 +6,12 @@ use rules::{CardId, GameError, Move, NobleId, Phase};
 
 use crate::types::{Player, widen};
 
-/// Tokens, owned cards, reserved cards as (tier, card, hidden) and nobles.
+/// Tokens, owned cards, covered cards as (tier, bonus, points), reserved cards as
+/// (tier, card, hidden) and nobles.
 type PlayerPosition = (
     [u8; 6],
     Vec<usize>,
+    Vec<(u8, usize, u8)>,
     Vec<(u8, Option<usize>, bool)>,
     Vec<usize>,
 );
@@ -81,7 +83,9 @@ impl Game {
 
     #[getter]
     fn players(&self) -> Vec<Player> {
-        self.game.players().iter().map(Player::from).collect()
+        let guessed = self.game.guessed();
+        let players = self.game.players().iter();
+        players.map(|p| Player::new(p, guessed)).collect()
     }
 
     #[getter]
@@ -188,7 +192,16 @@ impl Game {
 }
 
 fn player_position(player: PlayerPosition) -> PyResult<rules::PlayerPosition> {
-    let (tokens, cards, reserved, nobles) = player;
+    let (tokens, cards, covered, reserved, nobles) = player;
+    let covered = covered.into_iter().map(|(tier, bonus, points)| {
+        let bonus = rules::Gem::ALL.get(bonus).copied();
+        let bonus = bonus.ok_or_else(|| PyValueError::new_err("gem index out of range"))?;
+        Ok(rules::CardFace {
+            tier,
+            bonus,
+            points,
+        })
+    });
     let reserved = reserved.into_iter().map(|(tier, card, hidden)| {
         let card = card.map(card_id).transpose()?;
         Ok(rules::Reserved { tier, card, hidden })
@@ -196,6 +209,7 @@ fn player_position(player: PlayerPosition) -> PyResult<rules::PlayerPosition> {
     Ok(rules::PlayerPosition {
         tokens,
         cards: cards.into_iter().map(card_id).collect::<PyResult<_>>()?,
+        covered: covered.collect::<PyResult<_>>()?,
         reserved: reserved.collect::<PyResult<_>>()?,
         nobles: noble_ids(nobles)?,
     })
