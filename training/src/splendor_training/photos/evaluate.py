@@ -118,7 +118,7 @@ def _add_table(
     score: Score, views: list[tuple[Labelled, list[Found]]], tiers: list[int]
 ) -> None:
     """Compares what each player has, whichever area of the map it is."""
-    truth = views[0][0].owners
+    truth = _everything([labelled.owners for labelled, _ in views])
     players = [name for name in truth if name != _SHARED]
     table = divide(stitch([found for _, found in views]), max(len(players), 2), tiers)
     areas: dict[int | None, list[Found]] = defaultdict(list)
@@ -137,6 +137,18 @@ def _add_table(
         players.remove(name)
     for found in areas.values():
         score.add(Contents(), found)
+
+
+def _everything(views: list[dict[str, Contents]]) -> dict[str, Contents]:
+    """Puts together what can be told from each photo of one table."""
+    result: dict[str, Contents] = defaultdict(Contents)
+    for owners in views:
+        for name, seen in owners.items():
+            known = result[name]
+            for kind in _KINDS:
+                known.flats[kind] |= seen.flats[kind]
+            known.tokens = list(map(max, known.tokens, seen.tokens))
+    return dict(result)
 
 
 def _in_common(expected: Contents, found: list[Found]) -> int:
