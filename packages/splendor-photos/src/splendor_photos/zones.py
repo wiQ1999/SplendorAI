@@ -2,8 +2,8 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from itertools import product
-from math import hypot
+from itertools import combinations, product
+from math import dist, hypot
 
 import numpy as np
 from numpy.typing import NDArray
@@ -24,6 +24,8 @@ _COLUMNS = 4
 _ROWS = 3
 _IN_PLACE = 25.0
 """Millimetres between a card on the board and its place in a perfect grid."""
+_OUT_OF_LINE = 0.35
+"""How far a card may lie from its row, as a part of the distance between rows."""
 _LEAST_ON_BOARD = 4
 _UNTIDY_DECK = 40.0
 _BESIDE = 130.0
@@ -32,7 +34,7 @@ _TOGETHER = 90.0
 """Things closer than this, in millimetres, belong to one player."""
 _NEAR_CARDS = 90.0
 _AWAY = 150.0
-"""Tokens further than this from the things of any player do not belong to them."""
+"""Tokens and nobles further than this from the things of players are nobody's."""
 _OTHER_WAY = 100.0
 """Cards that face different sides of the table seem this much further apart."""
 _ACROSS = 300.0
@@ -49,11 +51,13 @@ _WORTH_CORRECTING = 3.5
 @dataclass(frozen=True)
 class Table:
     parts: list[Placed]
-    """Everything but tokens far from the game, e.g. left in its box."""
+    """Everything but tokens and nobles far from the game, e.g. left in its box."""
     owners: list[int | None]
     """The player who has each part, clockwise from the bottom, or nobody."""
     board: list[list[int | None]]
-    """Index of the part in each place, in rows from the lowest tier."""
+    """Index of the part in each place, in rows from the lowest tier.
+
+    A card of another tier that lies in a row is kept there, as it is a mistake."""
 
 
 def divide(parts: list[Placed], players: int, tiers: list[int]) -> Table:
@@ -63,7 +67,7 @@ def divide(parts: list[Placed], players: int, tiers: list[int]) -> Table:
     shared = {i for row in board for i in row if i is not None}
     if grid:
         shared |= grid.decks
-        shared |= _unclaimed_nobles(parts, grid, shared, players)
+        shared |= _unclaimed_nobles(parts, shared)
     rest = [i for i in range(len(parts)) if i not in shared]
     bank = _bank(parts, rest, shared)
     rest = [i for i in rest if i not in bank]
@@ -126,13 +130,37 @@ def _find_board(parts: list[Placed], tiers: list[int]) -> _Grid | None:
             goal = np.stack([places[i] for i in matched])
             grid = np.linalg.lstsq(known, goal, rcond=None)[0]
 
-    slots = _empty_board()
-    for i, column in _match(grid, places, rows).items():
-        slots[rows[i]][column] = cards[i]
+    slots = [_row(grid, places, rows, row) for row in range(_ROWS)]
+    slots = [[None if i is None else cards[i] for i in row] for row in slots]
     decks = {backs[i] for i in _decks(grid, deck_places, deck_rows)}
     corners = np.array([[-0.5, -0.5], [3.5, -0.5], [3.5, 2.5], [-0.5, 2.5]])
     outline = np.hstack([corners, np.ones((4, 1))]) @ grid
+    for row, column in product(range(_ROWS), range(_COLUMNS)):
+        if slots[row][column] is None:
+            place = np.array([column, row, 1]) @ grid
+            near = [i for i in cards if dist(parts[i].center, place) < _IN_PLACE]
+            free = [i for i in near if not any(i in others for others in slots)]
+            slots[row][column] = free[0] if free else None
     return _Grid(slots, decks, outline)
+
+
+def _row(
+    grid: NDArray[np.float64], places: Vectors, rows: NDArray[np.int_], row: int
+) -> list[int | None]:
+    """Cards of one row. When one is missing, the others may lie between the columns."""
+    across, along = (((places - grid[2]) @ axis) / (axis @ axis) for axis in grid[:2])
+    aside = np.maximum(0, np.maximum(-across, across - _COLUMNS + 1))
+    off = np.maximum(aside, np.abs(along - row))
+    near = [int(i) for i in np.argsort(off) if rows[i] == row and off[i] < _OUT_OF_LINE]
+    chosen = sorted(near[:_COLUMNS], key=lambda i: across[i])
+    columns = min(
+        combinations(range(_COLUMNS), len(chosen)),
+        key=lambda columns: float(np.abs(across[chosen] - columns).sum()),
+    )
+    result: list[int | None] = [None] * _COLUMNS
+    for i, column in zip(chosen, columns, strict=True):
+        result[column] = i
+    return result
 
 
 def _empty_board() -> list[list[int | None]]:
@@ -226,9 +254,7 @@ def _gap(one: Vectors, other: Vectors) -> float:
     return float(np.linalg.norm(one[:, None] - other[None], axis=2).min())
 
 
-def _unclaimed_nobles(
-    parts: list[Placed], grid: _Grid, shared: set[int], players: int
-) -> set[int]:
+def _unclaimed_nobles(parts: list[Placed], shared: set[int]) -> set[int]:
     """Nobles lie in a row next to the board, unless a player has them."""
     board = np.vstack([_outline(parts[i]) for i in shared])
     held = [
@@ -247,9 +273,6 @@ def _unclaimed_nobles(
         to_player = min((_gap(points, other) for other in held), default=np.inf)
         if to_board < _BESIDE and (to_board <= to_player or len(row) > 1):
             result.update(row)
-    if len(result) > players + 1:
-        nearest = sorted(result, key=lambda i: _gap(_outline(parts[i]), board))
-        result = set(nearest[: players + 1])
     return result
 
 
@@ -306,13 +329,19 @@ def _is_solid(part: Placed) -> bool:
 def _players(
     parts: list[Placed], rest: list[int], players: int, board: Vectors | None
 ) -> tuple[list[list[int]], set[int]]:
-    """Groups with the things of each player, and tokens that are nobody's.
+    """Groups with the things of each player, and what is nobody's.
 
     Cards say more about where players sit than tokens, so they are divided first.
     """
-    solid = [i for i in rest if _is_solid(parts[i])]
-    groups = _groups(parts, solid, players, board)
     points = {i: _outline(parts[i]) for i in rest}
+    cards = [i for i in rest if _is_solid(parts[i]) and parts[i].kind != NOBLE]
+    nobles = [i for i in rest if parts[i].kind == NOBLE]
+    # Nobody has a noble without cards.
+    earned = [
+        i for i in nobles if any(_gap(points[i], points[j]) < _AWAY for j in cards)
+    ]
+    strays = set(nobles) - set(earned)
+    groups = _groups(parts, cards + earned, players, board)
 
     def nearest(stack: list[int]) -> tuple[float, int]:
         return min(
@@ -331,7 +360,7 @@ def _players(
     tokens = [i for i in rest if not _is_solid(parts[i])]
     stacks = _linked(tokens, lambda i, j: _gap(points[i], points[j]), _TOKENS_TOGETHER)
     if not groups:
-        return _groups(parts, tokens, players, board), set()
+        return _groups(parts, tokens, players, board), strays
     limit = _AWAY if len(groups) == players else _NEAR_CARDS
     while stacks:
         (distance, place), stack = min((nearest(stack), stack) for stack in stacks)
@@ -341,8 +370,8 @@ def _players(
         stacks.remove(stack)
     others = [i for stack in stacks for i in stack]
     if len(groups) == players:
-        return groups, set(others)
-    return groups + _groups(parts, others, players - len(groups), board), set()
+        return groups, strays | set(others)
+    return groups + _groups(parts, others, players - len(groups), board), strays
 
 
 def _groups(

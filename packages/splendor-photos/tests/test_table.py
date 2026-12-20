@@ -176,6 +176,32 @@ def test_tokens_in_the_box_belong_to_nobody() -> None:
     assert belongings(table, 1)[-1] == (FIRST_TOKEN + 3, -1, 1)
 
 
+def test_a_noble_in_the_box_belongs_to_nobody() -> None:
+    boxed = flat(NOBLE, FIRST_NOBLE + 9, 0, -560)
+    table = read(photo_of(board() + bottom_player() + [boxed], ABOVE))
+    assert len(table.parts) == len(board()) + len(bottom_player())
+
+
+def test_three_cards_in_a_row_may_lie_between_the_columns() -> None:
+    row = [flat(CARD, 40 + i, 37 + 75 * i, -100) for i in range(3)]
+    cards = [part for part in board() if not 40 <= part.face < 50]
+    table = read(photo_of([*cards, *row, *bottom_player()], ABOVE))
+    faces = [table.parts[i].found.face for i in table.board[1] if i is not None]
+    assert faces == [40, 41, 42]
+
+
+def test_mistakes_on_the_board_stay_in_view() -> None:
+    spare = [flat(NOBLE, FIRST_NOBLE + i, 40 + 70 * i, -290) for i in (3, 4)]
+    cards = [part for part in board() if part.face != 2]
+    misplaced = flat(CARD, 44, 150, 0)
+    table = read(photo_of([*cards, misplaced, *spare, *bottom_player()], ABOVE))
+    place = table.board[0][2]
+    assert place is not None and table.parts[place].found.face == 44
+    shared = belongings(table, None)
+    assert (CARD, 44, 1) in shared
+    assert sum(kind == NOBLE for kind, _, _ in shared) == 5
+
+
 def test_tokens_alone_show_where_players_sit() -> None:
     tokens = [stack(0, 120, 200, 1), stack(1, 170, 200, 1), stack(2, 100, -420, 2)]
     table = read(photo_of(board() + tokens, ABOVE))
