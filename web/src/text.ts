@@ -168,8 +168,9 @@ const english = {
     choose: 'Read from a photo',
     reading: 'Reading the photo…',
     table:
-      'Show all cards, nobles and the bank, with nothing cut off. Hold the camera at an angle, so that stacks can be counted.',
-    player: 'Show the tokens, nobles and cards of this player. Cards must not cover each other.',
+      'Show all cards, nobles and the bank, with nothing cut off. Hold the camera at an angle, so that stacks can be counted, and move the box out of view.',
+    player:
+      'Show the tokens, nobles and cards of this player, at an angle. Cards must not cover each other.',
     check: 'Check the reading',
     found: (count: number, uncertain: number) =>
       uncertain === 0
