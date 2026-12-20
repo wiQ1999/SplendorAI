@@ -1,31 +1,59 @@
-"""Measures how well photos are read, separately for cards, nobles and tokens."""
+"""Measures how well photos are read, one by one and joined into tables."""
 
 import argparse
 import json
-from collections import Counter
-from collections.abc import Iterator
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
-from splendor_photos.components import CARDS, FIRST_NOBLE, FIRST_TOKEN, TOKENS
+from splendor_photos.components import (
+    COVERED,
+    FIRST_BACK,
+    FIRST_NOBLE,
+    FIRST_TOKEN,
+    TOKENS,
+)
 from splendor_photos.images import Image
 from splendor_photos.reader import Found, PhotoReader, decode
+from splendor_photos.stitch import stitch
+from splendor_photos.zones import divide
 
-from splendor_training.lab import REPOSITORY
+from splendor_training import lab
 from splendor_training.photos import components, scenes
 
+type Kind = Literal["cards", "covered", "backs", "nobles"]
+type Look = tuple[int, int, int]
+"""Tier, bonus and points of a card."""
+
+_KINDS: tuple[Kind, ...] = ("cards", "covered", "backs", "nobles")
+_COLORS = ("diamond", "sapphire", "emerald", "ruby", "onyx", "gold")
+_SHARED = "table"
 _SURE = 0.8
 """The app marks anything less certain than this."""
 
 
 @dataclass
 class Contents:
-    """What a photo shows."""
+    """What a photo shows, or what one player has."""
 
-    cards: Counter[int] = field(default_factory=Counter[int])
-    nobles: Counter[int] = field(default_factory=Counter[int])
+    flats: dict[Kind, Counter[int]] = field(
+        default_factory=lambda: {kind: Counter[int]() for kind in _KINDS}
+    )
     tokens: list[int] = field(default_factory=lambda: [0] * TOKENS)
+
+
+@dataclass(frozen=True)
+class Labelled:
+    """A photo with the truth about it."""
+
+    photo: Image
+    contents: Contents
+    owners: dict[str, Contents] = field(default_factory=dict[str, Contents])
+    table: str | None = None
+    """Photos with the same name show the same table."""
 
 
 @dataclass
@@ -40,28 +68,97 @@ class Tally:
     def line(self, name: str) -> str:
         share = self.right / max(self.expected, 1)
         return (
-            f"{name:<8} {share:6.1%} of {self.expected} right, "
+            f"  {name:<8} {share:6.1%} of {self.expected} right, "
             f"{self.wrong} wrong, {self.unmarked} of them not marked as uncertain"
         )
 
 
-def evaluate(reader: PhotoReader, photos: Iterator[tuple[Image, Contents]]) -> str:
-    cards, nobles, tokens = Tally(), Tally(), Tally()
-    flawless = total = 0
-    for photo, contents in photos:
-        found = reader.read(photo)
-        flats = [f for f in found if not f.is_token and not f.is_back]
-        before = cards.wrong + nobles.wrong + tokens.wrong
-        seen = [f for f in flats if f.face < CARDS]
-        _compare(cards, contents.cards, seen)
-        _compare(nobles, contents.nobles, [f for f in flats if f.face >= FIRST_NOBLE])
-        _compare_tokens(tokens, contents.tokens, [f for f in found if f.is_token])
-        expected = sum(contents.cards.values()) + sum(contents.nobles.values())
-        wrong = cards.wrong + nobles.wrong + tokens.wrong - before
-        flawless += wrong == 0 and len(flats) == expected
-        total += 1
-    lines = [cards.line("cards"), nobles.line("nobles"), tokens.line("tokens")]
-    return "\n".join([*lines, f"photos   {flawless} of {total} without any mistake"])
+class Score:
+    def __init__(self) -> None:
+        self._tallies: dict[str, Tally] = defaultdict(Tally)
+        self._flawless = self._total = 0
+
+    def add(self, expected: Contents, found: list[Found]) -> None:
+        before = self._mistakes()
+        for kind in _KINDS:
+            seen = [part for part in found if _kind_of(part) == kind]
+            _compare(self._tallies[kind], expected.flats[kind], seen)
+        stacks = [part for part in found if part.is_token]
+        _compare_tokens(self._tallies["tokens"], expected.tokens, stacks)
+        self._flawless += self._mistakes() == before
+        self._total += 1
+
+    def report(self, title: str) -> str:
+        lines = [tally.line(name) for name, tally in self._tallies.items()]
+        summary = f"{title}: {self._flawless} of {self._total} without any mistake"
+        return "\n".join([summary, *lines])
+
+    def _mistakes(self) -> int:
+        tallies = self._tallies.values()
+        return sum(tally.wrong + tally.expected - tally.right for tally in tallies)
+
+
+def evaluate(reader: PhotoReader, photos: Iterable[Labelled], looks: list[Look]) -> str:
+    alone, joined = Score(), Score()
+    tables: dict[str, list[tuple[Labelled, list[Found]]]] = defaultdict(list)
+    for labelled in photos:
+        found = reader.read(labelled.photo)
+        alone.add(labelled.contents, found)
+        if labelled.table is not None:
+            tables[labelled.table].append((labelled, found))
+    for views in tables.values():
+        _add_table(joined, views, [tier for tier, _, _ in looks])
+    reports = [alone.report("single photos")]
+    if tables:
+        reports.append(joined.report("shared boards and players on joined photos"))
+    return "\n".join(reports)
+
+
+def _add_table(
+    score: Score, views: list[tuple[Labelled, list[Found]]], tiers: list[int]
+) -> None:
+    """Compares what each player has, whichever area of the map it is."""
+    truth = views[0][0].owners
+    players = [name for name in truth if name != _SHARED]
+    table = divide(stitch([found for _, found in views]), max(len(players), 2), tiers)
+    areas: dict[int | None, list[Found]] = defaultdict(list)
+    for part, owner in zip(table.parts, table.owners, strict=True):
+        areas[owner].append(part.found)
+    score.add(truth[_SHARED], areas.pop(None, []))
+    while players:
+        pairs = [(name, area) for name in players for area in areas]
+        if not pairs:
+            score.add(truth[players.pop()], [])
+            continue
+        name, area = max(
+            pairs, key=lambda pair: _in_common(truth[pair[0]], areas[pair[1]])
+        )
+        score.add(truth[name], areas.pop(area))
+        players.remove(name)
+    for found in areas.values():
+        score.add(Contents(), found)
+
+
+def _in_common(expected: Contents, found: list[Found]) -> int:
+    flats = sum((expected.flats[kind] & _faces(found, kind)).total() for kind in _KINDS)
+    colors = sum(
+        expected.tokens[part.kind - FIRST_TOKEN] > 0 for part in found if part.is_token
+    )
+    return 3 * flats + colors
+
+
+def _faces(found: list[Found], kind: Kind) -> Counter[int]:
+    return Counter(part.face for part in found if _kind_of(part) == kind)
+
+
+def _kind_of(part: Found) -> Kind | None:
+    if part.is_token:
+        return None
+    if part.is_back:
+        return "backs"
+    if part.face >= FIRST_NOBLE:
+        return "nobles"
+    return "covered" if part.kind == COVERED else "cards"
 
 
 def _compare(tally: Tally, expected: Counter[int], found: list[Found]) -> None:
@@ -90,8 +187,8 @@ def _compare_tokens(tally: Tally, expected: list[int], found: list[Found]) -> No
 
 
 def composed(
-    parts: components.Components, count: int
-) -> Iterator[tuple[Image, Contents]]:
+    parts: components.Components, count: int, looks: list[Look]
+) -> Iterator[Labelled]:
     """Scenes that were never used in training, as large as photos from a phone."""
     for seed in range(count):
         rng = np.random.default_rng([2**31, seed])
@@ -101,38 +198,72 @@ def composed(
             if item.kind >= FIRST_TOKEN:
                 contents.tokens[item.kind - FIRST_TOKEN] += item.count
             elif item.face >= FIRST_NOBLE:
-                contents.nobles[item.face] += 1
-            elif item.face < CARDS:
-                contents.cards[item.face] += 1
-        yield photo, contents
+                contents.flats["nobles"][item.face] += 1
+            elif item.face >= FIRST_BACK:
+                contents.flats["backs"][item.face] += 1
+            elif item.kind == COVERED:
+                contents.flats["covered"][looks.index(looks[item.face])] += 1
+            else:
+                contents.flats["cards"][item.face] += 1
+        yield Labelled(photo, contents)
 
 
-def real(folder: Path) -> Iterator[tuple[Image, Contents]]:
+def real(photos: Path, labels: Path, looks: list[Look]) -> Iterator[Labelled]:
     """Photos with a JSON file of the same name that lists what they show."""
-    for path in sorted(folder.glob("*.json")):
-        photo = next(p for p in folder.glob(f"{path.stem}.*") if p != path)
-        truth = json.loads(path.read_text())
-        nobles = Counter(FIRST_NOBLE + int(noble) for noble in truth["nobles"])
-        yield (
-            decode(photo.read_bytes()),
-            Contents(Counter(truth["cards"]), nobles, truth["tokens"]),
-        )
+    for path in sorted(labels.glob("*.json")):
+        photo = next(photos.rglob(f"{path.stem}.jp*g"), None)
+        if photo is None:
+            continue
+        truth = json.loads(path.read_text(encoding="utf-8"))
+        contents = Contents()
+        owners: dict[str, Contents] = defaultdict(Contents)
+        for part in truth["parts"]:
+            if part["kind"] != "ignored":
+                _add_label(contents, part, looks)
+                _add_label(owners[part.get("owner") or _SHARED], part, looks)
+        image = decode(photo.read_bytes())
+        yield Labelled(image, contents, dict(owners), truth.get("table"))
+
+
+def _add_label(contents: Contents, part: dict[str, object], looks: list[Look]) -> None:
+    match part:
+        case {"kind": "tokens", "color": str(color), "count": int(count)}:
+            contents.tokens[_COLORS.index(color)] += count
+        case {"kind": "noble", "id": int(noble)}:
+            contents.flats["nobles"][FIRST_NOBLE + noble] += 1
+        case {"kind": "deck" | "reserved", "level": int(level)}:
+            contents.flats["backs"][FIRST_BACK + level - 1] += 1
+        case {"covered": True, "could_be": [int(card), *_]}:
+            contents.flats["covered"][looks.index(looks[card])] += 1
+        case {"kind": "card", "id": int(card)}:
+            contents.flats["cards"][card] += 1
+        case _:
+            raise ValueError(f"{part} does not describe any part of the game")
+
+
+def card_looks() -> list[Look]:
+    cards = json.loads(lab.run("catalog"))["cards"]
+    return [(card["tier"], card["bonus"], card["points"]) for card in cards]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--networks", type=Path, default=REPOSITORY / "models/photos")
+    models = lab.REPOSITORY / "models/photos"
+    parser.add_argument("--networks", type=Path, default=models)
     parser.add_argument("--photos", type=Path, help="folder with real photos")
+    parser.add_argument("--labels", type=Path, help="folder with what they show")
     parser.add_argument("--parts", type=Path, help="pictures for composed photos")
     parser.add_argument("--count", type=int, default=100)
     options = parser.parse_args()
-    if options.photos:
-        photos = real(options.photos)
+    looks = card_looks()
+    if options.photos and options.labels:
+        photos = real(options.photos, options.labels, looks)
     elif options.parts:
-        photos = composed(components.load(options.parts), options.count)
+        parts = components.load(options.parts)
+        photos = composed(parts, options.count, looks)
     else:
-        parser.error("choose --photos or --parts")
-    print(evaluate(PhotoReader(options.networks), photos))
+        parser.error("choose --photos with --labels, or --parts")
+    print(evaluate(PhotoReader(options.networks, looks), photos, looks))
 
 
 if __name__ == "__main__":

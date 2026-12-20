@@ -1,15 +1,16 @@
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 import torch
-from splendor_photos.components import CARD, CARDS, FIRST_TOKEN, KINDS
+from splendor_photos.components import CARD, CARDS, COVERED, FIRST_TOKEN, KINDS
 from splendor_photos.images import normalize
 
 from splendor_training.photos import components
 from splendor_training.photos.camera import aim
-from splendor_training.photos.components import Components
+from splendor_training.photos.components import Components, StackPhoto
 from splendor_training.photos.networks import CELL
 from splendor_training.photos.samples import (
     counter_sample,
@@ -63,6 +64,34 @@ def test_scene_labels_what_is_visible(parts: Components) -> None:
     assert [i.count for i in items if i.kind == FIRST_TOKEN + 2] == [5]
 
 
+def test_card_under_another_one_is_covered(parts: Components) -> None:
+    rng = np.random.default_rng(1)
+    flats = [Flat(3, 0, 25, 0), Flat(60, 0, 0, 0, height=1), Flat(9, 0, -60, 0, 2)]
+    camera = aim(np.zeros(3), 1.2, 0.0, 600.0, 0.0, 900.0, (800, 600))
+    _, items = render(rng, parts, Layout(flats), camera, (800, 600))
+    assert {item.face: item.kind for item in items} == {3: COVERED, 60: CARD, 9: CARD}
+    hidden = next(item for item in items if item.kind == COVERED)
+    assert hidden.corners[0, 1] < hidden.center[1] < hidden.corners.mean(axis=0)[1]
+
+
+def test_whole_games_contain_covered_cards(parts: Components) -> None:
+    kinds = {
+        item.kind
+        for seed in range(12)
+        for item in random_scene(np.random.default_rng(seed), parts, (512, 512))[1]
+    }
+    assert kinds == set(range(KINDS))
+
+
+def test_photographed_stack_becomes_a_sample(parts: Components) -> None:
+    picture = np.full((200, 160, 3), 90, np.uint8)
+    stacks = [StackPhoto(picture, count) for count in range(1, 8)]
+    rng = np.random.default_rng(4)
+    for _ in range(10):
+        image, count = counter_sample(rng, replace(parts, stacks=stacks))
+        assert image.shape == (224, 224, 3) and 0 <= int(count) < 7
+
+
 def test_detector_target_points_back_at_corners(parts: Components) -> None:
     items = []
     seed = 0
@@ -72,7 +101,7 @@ def test_detector_target_points_back_at_corners(parts: Components) -> None:
     centers, corners = detector_target(items, 512 // CELL)
     assert centers.shape[0] == KINDS
     item = items[-1]
-    x, y = np.floor(item.corners.mean(axis=0) / CELL).astype(int)
+    x, y = np.floor(item.center / CELL).astype(int)
     assert centers[item.kind, y, x] == 1
     found = corners[:, y, x].reshape(4, 2) + (np.array([x, y]) + 0.5) * CELL
     assert np.allclose(found, item.corners, atol=1e-3)

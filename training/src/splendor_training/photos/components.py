@@ -32,6 +32,22 @@ _COLORS = [
 
 
 @dataclass(frozen=True)
+class StackPhoto:
+    """A photographed stack in the middle of a picture twice as large."""
+
+    picture: Image
+    count: int
+
+    @property
+    def width(self) -> float:
+        return self.picture.shape[1] / 2
+
+    @property
+    def height(self) -> float:
+        return self.picture.shape[0] / 2
+
+
+@dataclass(frozen=True)
 class Components:
     cards: list[Image]
     backs: list[Image]
@@ -41,6 +57,7 @@ class Components:
     """Photos of empty tables, used next to invented ones."""
     surroundings: list[Image] = field(default_factory=list[Image])
     """Photos of what can be seen behind the table."""
+    stacks: list[StackPhoto] = field(default_factory=list[StackPhoto])
 
     @property
     def faces(self) -> list[Image]:
@@ -52,6 +69,7 @@ def load(folder: Path) -> Components:
     """Reads pictures named `cards/00.png`, `nobles/00.png` and so on.
 
     The folders `surfaces` and `surroundings` are optional and hold any pictures.
+    So is `stacks`, with names that begin with the number of tokens, like `5_red.jpg`.
     """
     pictures = {
         name: [_read(folder / name / f"{i:02}.png", name) for i in range(count)]
@@ -61,7 +79,11 @@ def load(folder: Path) -> Components:
         name: [_open(path) for path in sorted((folder / name).glob("*"))]
         for name in ("surfaces", "surroundings")
     }
-    return Components(**pictures, **scenery)
+    stacks = [
+        StackPhoto(_open(path), int(path.name[0]))
+        for path in sorted((folder / "stacks").glob("*"))
+    ]
+    return Components(**pictures, **scenery, stacks=stacks)
 
 
 def save(components: Components, folder: Path) -> None:

@@ -15,7 +15,7 @@ def table_surface(rng: Random, side: int) -> Image:
     surface += _clouds(rng, side, int(rng.integers(2, 12)))[..., None] * rng.uniform(
         2, 30
     )
-    kind = rng.integers(4)
+    kind = rng.integers(5)
     if kind == 1:
         grain = rng.normal(0, 1, (side, int(rng.integers(3, 12)))).astype(np.float32)
         grain = cv2.resize(grain, (side, side), interpolation=cv2.INTER_CUBIC)
@@ -28,8 +28,25 @@ def table_surface(rng: Random, side: int) -> Image:
             corners = rng.integers(0, side, (int(rng.integers(3, 6)), 2))
             tone = tuple(rng.uniform(0, 255, 3))
             cv2.fillPoly(surface, [corners.astype(np.int32)], tone, cv2.LINE_AA)
+    elif kind == 4:
+        _add_planks(rng, surface)
     surface += rng.normal(0, rng.uniform(0, 6), surface.shape)
     return np.clip(surface, 0, 255).astype(np.uint8)
+
+
+def _add_planks(rng: Random, surface: NDArray[np.float32]) -> None:
+    """A floor of boards with grain, different tones and dark seams."""
+    side = surface.shape[0]
+    board = int(rng.integers(side // 12, side // 3))
+    grain = rng.normal(0, 1, (side, 6)).astype(np.float32)
+    grain = cv2.resize(grain, (side, side), interpolation=cv2.INTER_CUBIC)
+    surface += grain[..., None] * rng.uniform(3, 12)
+    seam = rng.uniform(0.3, 0.9)
+    for top in range(0, side, board):
+        surface[top : top + board] += rng.normal(0, 10)
+        surface[top : top + 2] *= seam
+        end = int(rng.integers(side))
+        surface[top : top + board, end : end + 2] *= seam
 
 
 def random_part(rng: Random, picture: Image, size: tuple[int, int]) -> Image:
@@ -63,6 +80,8 @@ def photograph(picture: Image, rng: Random) -> Image:
         cv2.ellipse(glare, ellipse, 1.0, -1)
         glare = cv2.GaussianBlur(glare, (0, 0), float(axes.min()) / 2 + 1)
         light += glare[..., None] * rng.uniform(40, 200)
+    if rng.random() < 0.25:
+        light = _veil(rng, light)
     if rng.random() < 0.5:
         light = cv2.GaussianBlur(light, (0, 0), rng.uniform(0.3, 1.3))
     if rng.random() < 0.15:
@@ -78,6 +97,20 @@ def photograph(picture: Image, rng: Random) -> Image:
     quality = [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(50, 97))]
     _, data = cv2.imencode(".jpg", result, quality)
     return cv2.imdecode(data, cv2.IMREAD_COLOR).astype(np.uint8)  # pyright: ignore
+
+
+def _veil(rng: Random, light: NDArray[np.floating]) -> NDArray[np.floating]:
+    """Daylight reflected by the table and the cards in a large part of the photo."""
+    height, width = light.shape[:2]
+    middle = rng.uniform(0, [width, height])
+    angle = rng.uniform(0, 2 * np.pi)
+    ys, xs = np.mgrid[:height, :width].astype(np.float32)
+    along = (xs - middle[0]) * np.cos(angle) + (ys - middle[1]) * np.sin(angle)
+    softness = rng.uniform(0.03, 0.4) * max(height, width)
+    strength = rng.uniform(0.15, 0.7) / (1 + np.exp(-along / softness))
+    return light + (rng.uniform(170, 250) - light) * strength[..., None].astype(
+        np.float32
+    )
 
 
 def _clouds(rng: Random, side: int, detail: int) -> NDArray[np.float32]:

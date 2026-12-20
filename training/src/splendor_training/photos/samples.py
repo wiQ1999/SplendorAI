@@ -7,7 +7,16 @@ import cv2
 import numpy as np
 import torch
 from numpy.typing import NDArray
-from splendor_photos.components import FACES, FIRST_NOBLE, FIRST_TOKEN, KINDS, TOKENS
+from splendor_photos.components import (
+    COVERED,
+    FACES,
+    FIRST_BACK,
+    FIRST_NOBLE,
+    FIRST_TOKEN,
+    KINDS,
+    TALLEST_STACK,
+    TOKENS,
+)
 from splendor_photos.images import (
     FACE_HEIGHT,
     FACE_WIDTH,
@@ -26,7 +35,7 @@ from splendor_training.photos.components import (
     TOKEN_RADIUS,
     Components,
 )
-from splendor_training.photos.effects import Random
+from splendor_training.photos.effects import Random, photograph
 from splendor_training.photos.networks import CELL
 from splendor_training.photos.scenes import (
     Flat,
@@ -41,6 +50,8 @@ type Sample = tuple[Tensor, ...]
 
 _HOW_OFTEN = (0.26, 0.18, 0.16, 0.13, 0.1, 0.08, 0.09)
 """Stacks of 1 to 7 tokens. Players mostly have low ones."""
+_REAL_STACKS = 0.35
+"""How often the counter learns from a photographed stack, if there are any."""
 
 
 @dataclass
@@ -77,11 +88,13 @@ def detector_target(
     corners = np.full((8, cells, cells), np.nan, np.float32)
     ys, xs = np.mgrid[:cells, :cells]
     for item in items:
-        x, y = np.floor(item.corners.mean(axis=0) / CELL).astype(int)
+        x, y = np.floor(item.center / CELL).astype(int)
         if not (0 <= x < cells and 0 <= y < cells):
             continue
         sides = item.corners.max(axis=0) - item.corners.min(axis=0)
         spread = max(float(sides.min()) / CELL / 8, 0.8)
+        if item.kind == COVERED:
+            spread = max(spread / 2, 0.8)
         hill = np.exp(-((xs - x) ** 2 + (ys - y) ** 2) / (2 * spread**2))
         centers[item.kind] = np.maximum(centers[item.kind], hill)
         # Neighbours of the center learn the corners as well.
@@ -96,33 +109,56 @@ def detector_target(
 def reader_sample(rng: Random, parts: Components) -> Sample:
     """A card or noble as the detector would cut it out."""
     face = int(rng.integers(FACES))
-    picture, corners = _photo_of(rng, parts, face)
+    covered = face < FIRST_NOBLE and rng.random() < 0.45
+    picture, corners = _photo_of(rng, parts, face, covered)
     sides = np.linalg.norm(corners - np.roll(corners, 1, axis=0), axis=1)
-    shaken = corners + rng.normal(0, rng.uniform(0, 0.05), (4, 2)) * sides.mean()
+    shaken = (
+        corners
+        + rng.normal(0, rng.uniform(0, 0.07 if covered else 0.05), (4, 2))
+        * sides.mean()
+    )
     cut = straighten(picture, shaken.astype(np.float32))
-    if rng.random() < 0.15:
+    if not covered and rng.random() < 0.15:
         _hide_corner(rng, cut)
     return _tensor(cut), torch.tensor(face)
 
 
-def _photo_of(rng: Random, parts: Components, face: int) -> tuple[Image, Points]:
+def _photo_of(
+    rng: Random, parts: Components, face: int, covered: bool
+) -> tuple[Image, Points]:
     real = NOBLE_SIZE if face >= FIRST_NOBLE else CARD_SIZE
-    side = float(np.exp(rng.uniform(np.log(60), np.log(260))))
+    side = float(np.exp(rng.uniform(np.log(45), np.log(260))))
     size = (int(side * 2), int(side * 2))
     camera = aim(
         np.append(rng.normal(0, 5, 2), 0.0), np.radians(rng.uniform(28, 90)),
         rng.normal(0, 0.5), 700.0, rng.normal(0, 0.1), side / real[1] * 700, size,
     )  # fmt: skip
     layout = Layout([Flat(face, 0.0, 0.0, 0.0)])
-    if rng.random() < 0.5:
+    if covered:
+        layout.flats.append(_cover(rng, face))
+    elif rng.random() < 0.5:
         other = int(rng.integers(FACES))
         shift = real[1] + rng.uniform(1, 15)
         layout.flats.append(Flat(other, 0.0, rng.choice([-1, 1]) * shift, 0.0))
     photo, items = render(rng, parts, layout, camera, size)
     found = next((item for item in items if item.face == face), None)
     if found is None:
-        return _photo_of(rng, parts, face)
+        return _photo_of(rng, parts, face, covered)
     return photo, found.corners
+
+
+def _cover(rng: Random, face: int) -> Flat:
+    """A card that hides all but a strip of another one."""
+    shift = np.array([rng.normal(0, 3), -rng.uniform(17, 36)])
+    if face >= FIRST_BACK and rng.random() < 0.7:
+        # Backs are often put next to each other, so any side may stay in view.
+        width, height = CARD_SIZE
+        aside, along = rng.choice([-1, 1], 2)
+        shift = np.array([aside * rng.uniform(0.25, 0.6) * width, rng.normal(0, 4)])
+        if rng.random() < 0.3:
+            shift = np.array([rng.normal(0, 4), along * rng.uniform(0.2, 0.6) * height])
+    other = int(rng.integers(FIRST_NOBLE))
+    return Flat(other, shift[0], shift[1], rng.normal(0, 0.04), height=1.2)
 
 
 def _hide_corner(rng: Random, cut: Image) -> None:
@@ -134,6 +170,8 @@ def _hide_corner(rng: Random, cut: Image) -> None:
 
 def counter_sample(rng: Random, parts: Components) -> Sample:
     """A stack of tokens as the detector would cut it out."""
+    if parts.stacks and rng.random() < _REAL_STACKS:
+        return _real_stack(rng, parts)
     count = int(rng.choice(len(_HOW_OFTEN), p=_HOW_OFTEN)) + 1
     layout = Layout(stacks=[random_stack(rng, int(rng.integers(TOKENS)), 0, 0, count)])
     for _ in range(int(rng.integers(0, 4))):
@@ -165,6 +203,35 @@ def counter_sample(rng: Random, parts: Components) -> Sample:
     return _tensor(cut_stack(photo, corners.astype(np.float32))), torch.tensor(
         item.count - 1
     )
+
+
+def _real_stack(rng: Random, parts: Components) -> Sample:
+    """A photographed stack, seen in other light, smaller and a little turned."""
+    highest = int(rng.integers(1, TALLEST_STACK + 1))
+    alike = [stack for stack in parts.stacks if stack.count == highest]
+    stack = alike[int(rng.integers(len(alike)))]
+    picture = stack.picture
+    if rng.random() < 0.5:
+        picture = picture[:, ::-1]
+    low = 25 / max(stack.width, stack.height)
+    scale = float(np.exp(rng.uniform(np.log(low), np.log(0.6))))
+    height, width = picture.shape[:2]
+    middle = np.array([width, height]) / 2
+    turn = cv2.getRotationMatrix2D(
+        (middle[0] * scale, middle[1] * scale), rng.normal(0, 6), 1.0
+    )
+    small = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    size = (small.shape[1], small.shape[0])
+    small = cv2.warpAffine(small, turn, size, borderMode=cv2.BORDER_REPLICATE)
+    if rng.random() < 0.3:
+        small = small[..., rng.permutation(3)]
+    photo = photograph(small.astype(np.uint8), rng)
+    sides = np.array([stack.width, stack.height]) * scale
+    stretch = 1.03 + rng.normal(0, 0.06)
+    center = middle * scale + rng.normal(0, 0.04, 2) * sides
+    signs = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) / 2
+    corners = (center + signs * sides * stretch).astype(np.float32)
+    return _tensor(cut_stack(photo, corners)), torch.tensor(stack.count - 1)
 
 
 def _anywhere_in_view(rng: Random, scale: float, side: int) -> Camera:

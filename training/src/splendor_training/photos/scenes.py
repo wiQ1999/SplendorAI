@@ -1,6 +1,6 @@
 """Composes photos of invented tables from pictures of the parts of the game."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import cv2
 import numpy as np
@@ -8,6 +8,7 @@ from splendor_photos.components import (
     BACKS,
     CARD,
     CARDS,
+    COVERED,
     FIRST_BACK,
     FIRST_NOBLE,
     FIRST_TOKEN,
@@ -35,12 +36,18 @@ from splendor_training.photos.effects import (
 
 _CARD_THICKNESS = 0.4
 _LEAST_VISIBLE = 0.45
+_WHOLE_CARD = 0.6
+"""A card of which less can be seen counts as covered."""
+_TOP = 16.0
+"""The part of a card, in millimetres, with its points and gem."""
 _CORNER_RADIUS = 3.0
 _SEGMENTS = 40
 _SHARP = 2
 """Stacks are drawn this many times larger and then reduced, for smooth edges."""
 _HIDDEN_SHIFT = 1.0
 """A token shifted less than this, in millimetres, hides the one below it."""
+_COLUMN = (0.25, 0.25, 0.2, 0.15, 0.1, 0.05)
+"""How often a column has 1 to 6 cards."""
 
 
 @dataclass(frozen=True)
@@ -50,6 +57,8 @@ class Item:
     kind: int
     corners: Points
     """Of the card itself, or of the box around a stack, from the top left."""
+    center: Points
+    """A point in view by which the detector finds it."""
     face: int = -1
     count: int = 1
 
@@ -75,6 +84,24 @@ class Stack:
 class Layout:
     flats: list[Flat] = field(default_factory=list[Flat])
     stacks: list[Stack] = field(default_factory=list[Stack])
+
+    def add(self, other: "Layout", x: float, y: float, angle: float) -> None:
+        """Places another layout, turned around its own center."""
+        cos, sin = np.cos(angle), np.sin(angle)
+        turn = np.array([[cos, -sin], [sin, cos]])
+        for flat in other.flats:
+            place = turn @ [flat.x, flat.y] + [x, y]
+            self.flats.append(
+                replace(flat, x=place[0], y=place[1], angle=flat.angle + angle)
+            )
+        for stack in other.stacks:
+            centers = stack.centers.copy()
+            centers[:, :2] = centers[:, :2] @ turn.T + [x, y]
+            self.stacks.append(replace(stack, centers=centers))
+
+
+type _Block = tuple[Layout, tuple[float, float]]
+"""Things that lie together, around zero, with their width and depth."""
 
 
 @dataclass
@@ -109,29 +136,48 @@ class Painter:
 def random_scene(
     rng: Random, parts: Components, size: tuple[int, int]
 ) -> tuple[Image, list[Item]]:
-    """A photo of a shared table, of one player's things, or of scattered parts."""
-    kind = rng.choice(["table", "player", "scattered"], p=[0.5, 0.3, 0.2])
+    """A photo of a whole game, of a part of it, or of scattered things."""
+    kind = rng.choice(
+        ["game", "table", "player", "scattered"], p=[0.5, 0.15, 0.2, 0.15]
+    )
+    faces = [int(face) for face in rng.permutation(CARDS)]
+    middle = (0.0, 0.0)
     match kind:
+        case "game":
+            layout, extent = _whole_game(rng, faces)
+            if rng.random() < 0.35:
+                middle = (
+                    rng.uniform(-0.3, 0.3) * extent,
+                    rng.uniform(-0.3, 0.3) * extent,
+                )
+                extent *= rng.uniform(0.35, 0.7)
         case "table":
-            layout, extent = _shared_table(rng)
+            layout, (width, _) = _shared_table(rng, faces)
+            extent = width + 130
         case "player":
-            layout, extent = _player_area(rng)
+            layout, (width, depth) = _player_area(rng, faces)
+            extent = max(width, depth) + 60
         case _:
             layout, extent = _scattered(rng)
-    camera = random_camera(rng, extent, size)
+    camera = random_camera(rng, extent, size, middle)
     return render(rng, parts, layout, camera, size)
 
 
-def random_camera(rng: Random, extent: float, size: tuple[int, int]) -> Camera:
-    """Frames an area of the given width in millimetres."""
+def random_camera(
+    rng: Random,
+    extent: float,
+    size: tuple[int, int],
+    middle: tuple[float, float] = (0.0, 0.0),
+) -> Camera:
+    """Frames an area of the given width in millimetres, from one side of the table."""
     steep = rng.random() < 0.25
     elevation = np.radians(rng.uniform(70, 90) if steep else rng.uniform(28, 72))
-    from_side = rng.random() < 0.15
-    azimuth = rng.uniform(-np.pi, np.pi) if from_side else rng.normal(0, 0.25)
+    side = int(rng.choice(4, p=[0.5, 0.2, 0.15, 0.15])) * np.pi / 2
+    azimuth = side + rng.normal(0, 0.3)
     longest = max(size)
     focal = longest * rng.uniform(0.75, 1.6)
     distance = extent * focal / longest * rng.uniform(0.8, 1.3)
-    target = np.append(rng.normal(0, extent * 0.05, 2), 0.0)
+    target = np.append(middle + rng.normal(0, extent * 0.05, 2), 0.0)
     roll = rng.normal(0, 0.06)
     return aim(target, elevation, azimuth, distance, roll, focal, size)
 
@@ -147,11 +193,12 @@ def render(
     canvas = _background(rng, parts, camera, size)
     painter = Painter(camera, canvas, np.zeros((height, width), np.int16))
     items: list[Item] = []
+    _scatter_clutter(rng, painter)
 
     for flat in sorted(layout.flats, key=lambda flat: flat.height):
         corners = _draw_flat(painter, parts, flat, len(items) + 1)
         kind = NOBLE if flat.face >= FIRST_NOBLE else CARD
-        items.append(Item(kind, corners, face=flat.face))
+        items.append(Item(kind, corners, _middle(corners), face=flat.face))
 
     _cast_shadows(rng, painter, layout.stacks)
     towards = [
@@ -161,14 +208,40 @@ def render(
     for i in np.argsort(towards)[::-1]:
         stack = layout.stacks[i]
         corners = _draw_stack(rng, painter, parts, stack, len(items) + 1)
-        items.append(Item(FIRST_TOKEN + stack.color, corners, count=len(stack.centers)))
+        kind, count = FIRST_TOKEN + stack.color, len(stack.centers)
+        items.append(Item(kind, corners, _middle(corners), count=count))
 
-    found = [
-        item
-        for number, item in enumerate(items, 1)
-        if painter.visible(number) >= _LEAST_VISIBLE and _is_inside(item, size)
-    ]
-    return photograph(painter.canvas, rng), found
+    found = [_as_seen(painter, number, item) for number, item in enumerate(items, 1)]
+    return photograph(painter.canvas, rng), [item for item in found if item]
+
+
+def _as_seen(painter: Painter, number: int, item: Item) -> Item | None:
+    """What can be told about an item from the part of it that is in view."""
+    height, width = painter.owners.shape
+    visible = painter.visible(number)
+    if item.kind != CARD or visible >= _WHOLE_CARD:
+        enough = visible >= _LEAST_VISIBLE and _is_inside(item.corners, (width, height))
+        return item if enough else None
+    corners = item.corners
+    top = corners.copy()
+    top[2:] = corners[[1, 0]] + (corners[2:] - corners[[1, 0]]) * _TOP / CARD_SIZE[1]
+    shape = np.zeros((height, width), np.uint8)
+    if item.face < FIRST_BACK:
+        if not _is_inside(top, (width, height)):
+            return None
+        cv2.fillConvexPoly(shape, np.round(top).astype(np.int32), 255)
+        of_top = painter.owners[shape > 0] == number
+        if of_top.size == 0 or of_top.mean() < 0.8:
+            return None
+    elif visible < 0.2:
+        return None
+    ys, xs = np.nonzero(painter.owners == number)
+    center = np.array([xs.mean(), ys.mean()], np.float32) + 0.5
+    return replace(item, kind=COVERED, center=center)
+
+
+def _middle(corners: Points) -> Points:
+    return corners.mean(axis=0).astype(np.float32)
 
 
 def random_stack(rng: Random, color: int, x: float, y: float, count: int) -> Stack:
@@ -184,74 +257,182 @@ def random_stack(rng: Random, color: int, x: float, y: float, count: int) -> Sta
     return Stack(color, centers, thickness)
 
 
-def _shared_table(rng: Random) -> tuple[Layout, float]:
+def _whole_game(rng: Random, faces: list[int]) -> tuple[Layout, float]:
+    """The shared table with the things of 1 to 4 players around it."""
+    layout, (width, depth) = _shared_table(rng, faces)
+    reach = [depth / 2, width / 2, depth / 2, width / 2]
+    sides = rng.permutation(4)[: int(rng.integers(1, 5))]
+    for side in sides:
+        area, (area_width, area_depth) = _player_area(rng, faces)
+        turn = side * np.pi / 2 + rng.normal(0, 0.08)
+        away = reach[side] + area_depth / 2 + rng.uniform(5, 60)
+        along = rng.normal(0, 0.2) * max(width - area_width, 80)
+        x = np.sin(side * np.pi / 2) * away + np.cos(side * np.pi / 2) * along
+        y = -np.cos(side * np.pi / 2) * away + np.sin(side * np.pi / 2) * along
+        layout.add(area, x, y, turn)
+        reach[side] += area_depth + 30
+    return layout, max(reach[0] + reach[2], reach[1] + reach[3]) * 0.95
+
+
+def _shared_table(rng: Random, faces: list[int]) -> tuple[Layout, tuple[float, float]]:
     """Three rows of cards with decks, nobles above and the bank at any side."""
     layout = Layout()
-    gap_x, gap_y = rng.uniform(2, 22), rng.uniform(2, 22)
+    gap_x, gap_y = rng.uniform(2, 24), rng.uniform(2, 24)
     step_x, step_y = CARD_SIZE[0] + gap_x, CARD_SIZE[1] + gap_y
     mess = rng.choice([0.5, 2.0, 5.0])
     turn = rng.choice([0.01, 0.03, 0.08])
+    decks = rng.choice([-1, 1])
     for row in range(3):
-        faces = rng.choice(_tier_cards(row), 4, replace=False)
         y = (row - 1) * step_y
-        for slot, face in enumerate(faces):
-            if rng.random() < 0.93:
+        for slot in range(4):
+            face = next((face for face in faces if face in _tier_cards(row)), None)
+            if face is not None and rng.random() < 0.95:
+                faces.remove(face)
                 x = (slot - 1.5) * step_x
-                layout.flats.append(_laid(rng, int(face), x, y, mess, turn))
-        if rng.random() < 0.85:
-            x = -2.5 * step_x - rng.uniform(0, 15)
-            for level in range(int(rng.integers(1, 5))):
-                back = _laid(rng, FIRST_BACK + row, x, y, 0.7, 0.01, 2.0 * level)
+                layout.flats.append(_laid(rng, face, x, y, mess, turn))
+        if rng.random() < 0.9:
+            x = decks * (2.5 * step_x + rng.uniform(0, 15))
+            untidy = rng.choice([0.7, 3.0])
+            for level in range(int(rng.integers(1, 7))):
+                height = 2.0 * level
+                back = _laid(rng, FIRST_BACK + row, x, y, untidy, 0.02, height)
                 layout.flats.append(back)
     nobles = rng.choice(NOBLES, int(rng.integers(0, 6)), replace=False)
     top = 1.5 * step_y + NOBLE_SIZE[1] / 2 + rng.uniform(0, 15)
+    upside_down = np.pi if rng.random() < 0.3 else 0.0
     for slot, noble in enumerate(nobles):
         x = (slot - (len(nobles) - 1) / 2) * (NOBLE_SIZE[0] + gap_x)
-        layout.flats.append(_laid(rng, FIRST_NOBLE + int(noble), x, top, mess, turn))
+        tile = _laid(rng, FIRST_NOBLE + int(noble), x, top, mess, turn)
+        layout.flats.append(replace(tile, angle=tile.angle + upside_down))
 
-    side = rng.choice(["right", "bottom", "left"])
-    for place, color in enumerate(rng.permutation(TOKENS)):
-        along = (place - 2.5) * rng.uniform(48, 58)
+    width, depth = 6.1 * step_x, 3 * step_y + 2 * NOBLE_SIZE[1]
+    if rng.random() < 0.75:
+        side = rng.choice(["right", "bottom", "left"])
+        spacing = rng.uniform(45, 58)
         away = rng.uniform(26, 45)
-        match side:
-            case "right":
-                x, y = 2 * step_x + away, along
-            case "left":
-                x, y = -3.1 * step_x - away, along
-            case _:
-                x, y = along, -1.5 * step_y - away
-        _add_tokens(rng, layout, int(color), x, y, int(rng.integers(0, 8)))
-    return layout, 6.2 * step_x
+        for place, color in enumerate(rng.permutation(TOKENS)):
+            along = (place - 2.5) * spacing
+            match side:
+                case "right":
+                    x, y = 3 * step_x + 15 + away, along
+                case "left":
+                    x, y = -3 * step_x - 15 - away, along
+                case _:
+                    x, y = along, -1.5 * step_y - away
+            _add_tokens(rng, layout, int(color), x, y, int(rng.integers(0, 8)))
+        if side == "bottom":
+            depth += 2 * (away + TOKEN_RADIUS)
+        else:
+            width += 2 * (away + TOKEN_RADIUS)
+    return layout, (width, depth)
 
 
-def _player_area(rng: Random) -> tuple[Layout, float]:
-    """Bought cards in piles by color, with tokens and nobles around them."""
+def _player_area(rng: Random, faces: list[int]) -> tuple[Layout, tuple[float, float]]:
+    """Bought cards in columns, reserved cards, tokens and nobles, in any order."""
+    blocks = [
+        block
+        for block in (
+            _columns(rng, faces),
+            _reserved(rng, faces),
+            _token_group(rng),
+            _earned_nobles(rng),
+        )
+        if block[1][0] > 0
+    ]
     layout = Layout()
-    faces = list(rng.permutation(CARDS))
-    piles = int(rng.integers(0, 6))
-    step = CARD_SIZE[0] + rng.uniform(1, 15)
-    strip = rng.uniform(16, 30)
-    for pile in range(piles):
-        x = (pile - (piles - 1) / 2) * step
-        for level in range(int(rng.integers(1, 5))):
-            y = 40 - level * strip
-            height = level * 3 * _CARD_THICKNESS
-            layout.flats.append(_laid(rng, int(faces.pop()), x, y, 1.5, 0.02, height))
-    for slot in range(int(rng.integers(0, 3))):
-        x = (slot - 1) * (NOBLE_SIZE[0] + 8)
-        noble = FIRST_NOBLE + (slot * 3 + int(rng.integers(3))) % NOBLES
-        layout.flats.append(_laid(rng, noble, x, 130, 3, 0.05))
-    for slot in range(int(rng.integers(0, 4))):
-        hidden = rng.random() < 0.5
-        face = FIRST_BACK + int(rng.integers(BACKS)) if hidden else int(faces.pop())
-        x = -(piles / 2 + 0.8) * step
-        layout.flats.append(_laid(rng, face, x, 60 - slot * 92, 3, 0.1))
-    for place, color in enumerate(rng.permutation(TOKENS)):
-        x = (place - 2.5) * rng.uniform(46, 62)
-        y = rng.uniform(-150, -100)
-        if rng.random() < 0.7:
-            _add_tokens(rng, layout, int(color), x, y, int(rng.integers(1, 6)))
-    return layout, max(330.0, (piles + 2) * step)
+    if not blocks:
+        return layout, (200.0, 100.0)
+    gap = rng.uniform(5, 40)
+    beside = [blocks[int(i)] for i in rng.permutation(len(blocks))]
+    in_front = [beside.pop()] if len(beside) > 1 and rng.random() < 0.4 else []
+    depth = max(size[1] for _, size in beside)
+    width = sum(size[0] for _, size in beside) + gap * (len(beside) - 1)
+    x = -width / 2
+    for block, (block_width, block_depth) in beside:
+        spare = (depth - block_depth) / 2
+        layout.add(block, x + block_width / 2, rng.uniform(-spare, spare), 0.0)
+        x += block_width + gap
+    for block, size in in_front:
+        place = (depth + size[1]) / 2 + rng.uniform(4, 20)
+        side = rng.choice([-1, 1])
+        layout.add(block, rng.uniform(-0.3, 0.3) * width, side * place, 0.0)
+        depth += 2 * size[1]
+    return layout, (width, depth)
+
+
+def _columns(rng: Random, faces: list[int]) -> _Block:
+    """Bought cards, mostly with each one covering all but the top of the next."""
+    layout = Layout()
+    columns = int(rng.integers(0, 6))
+    step = CARD_SIZE[0] + rng.uniform(1, 18)
+    strip = rng.uniform(17, 34)
+    uneven = rng.choice([0.5, 2.0, 4.0])
+    turn = rng.choice([0.01, 0.03, 0.08])
+    tallest = 0
+    for column in range(columns):
+        x = (column - (columns - 1) / 2) * step
+        count = min(int(rng.choice([1, 2, 3, 4, 5, 6], p=_COLUMN)), len(faces))
+        tallest = max(tallest, count)
+        for level in range(count):
+            height = (count - level) * 3 * _CARD_THICKNESS
+            place = _laid(rng, faces.pop(), x, level * strip, uneven, turn, height)
+            layout.flats.append(place)
+    if not columns:
+        return layout, (0.0, 0.0)
+    depth = CARD_SIZE[1] + (tallest - 1) * strip
+    middle = (tallest - 1) * strip / 2
+    layout.flats = [replace(flat, y=flat.y - middle) for flat in layout.flats]
+    return layout, (columns * step, depth)
+
+
+def _reserved(rng: Random, faces: list[int]) -> _Block:
+    """Up to three cards, mostly face down, next to each other or overlapping."""
+    layout = Layout()
+    count = int(rng.integers(0, 4))
+    overlap = rng.random() < 0.6
+    sideways = rng.random() < 0.7
+    side = CARD_SIZE[0] if sideways else CARD_SIZE[1]
+    step = rng.uniform(0.25, 0.8) * side if overlap else side + rng.uniform(3, 20)
+    angle = rng.normal(0, 0.15)
+    for slot in range(count):
+        back = rng.random() < 0.8
+        face = FIRST_BACK + int(rng.integers(BACKS)) if back else faces.pop()
+        along = (slot - (count - 1) / 2) * step
+        x, y = (along, 0.0) if sideways else (0.0, along)
+        height = (slot + 1) * 3 * _CARD_THICKNESS
+        card = _laid(rng, face, x, y, 2.0, 0.06, height)
+        layout.flats.append(replace(card, angle=card.angle + angle))
+    if not count:
+        return layout, (0.0, 0.0)
+    length = side + (count - 1) * step
+    size = (length, CARD_SIZE[1]) if sideways else (CARD_SIZE[0], length)
+    return layout, size
+
+
+def _token_group(rng: Random) -> _Block:
+    """Stacks of tokens close to each other, in a row or in a few rows."""
+    layout = Layout()
+    colors = rng.permutation(TOKENS)[: int(rng.integers(0, TOKENS + 1))]
+    if not len(colors):
+        return layout, (0.0, 0.0)
+    in_row = int(rng.integers(1, len(colors) + 1))
+    rows = -(-len(colors) // in_row)
+    step = 2 * TOKEN_RADIUS + rng.uniform(1, 18)
+    for place, color in enumerate(colors):
+        x = (place % in_row - (in_row - 1) / 2) * step + rng.normal(0, 2)
+        y = (place // in_row - (rows - 1) / 2) * step + rng.normal(0, 2)
+        _add_tokens(rng, layout, int(color), x, y, int(rng.integers(1, 6)))
+    return layout, (in_row * step, rows * step)
+
+
+def _earned_nobles(rng: Random) -> _Block:
+    layout = Layout()
+    nobles = rng.permutation(NOBLES)[: int(rng.choice([0, 1, 2], p=[0.5, 0.35, 0.15]))]
+    step = NOBLE_SIZE[0] + rng.uniform(2, 15)
+    for slot, noble in enumerate(nobles):
+        x = (slot - (len(nobles) - 1) / 2) * step
+        layout.flats.append(_laid(rng, FIRST_NOBLE + int(noble), x, 0.0, 3, 0.1))
+    return layout, (len(nobles) * step, NOBLE_SIZE[1])
 
 
 def _scattered(rng: Random) -> tuple[Layout, float]:
@@ -350,23 +531,49 @@ def _show_surroundings(rng: Random, parts: Components, table: Image) -> None:
     table[:rise][behind > 0] = room[behind > 0]
 
 
+def _scatter_clutter(rng: Random, painter: Painter) -> None:
+    """Coasters, papers and other things that do not belong to the game."""
+    if rng.random() < 0.6:
+        return
+    camera = painter.camera
+    reach = 0.6 * float(np.linalg.norm(camera.position))
+    for _ in range(int(rng.integers(1, 6))):
+        picture = table_surface(rng, 96)
+        alpha = np.full((96, 96), 255, np.uint8)
+        if rng.random() < 0.5:
+            alpha = np.zeros((96, 96), np.uint8)
+            cv2.circle(alpha, (48, 48), 47, 255, -1, cv2.LINE_AA)
+            if rng.random() < 0.5:
+                inner = int(rng.integers(20, 44))
+                cv2.circle(
+                    picture, (48, 48), inner, rng.uniform(0, 255, 3).tolist(), -1
+                )
+        width, height = rng.uniform(25, 220, 2)
+        if rng.random() < 0.5:
+            height = width
+        x, y = rng.uniform(-reach, reach, 2)
+        place = Flat(0, x, y, rng.uniform(0, np.pi))
+        corners = camera.project(_outline(place, width, height, 0.0))
+        paste(painter, picture, alpha, corners, 0)
+
+
 def _draw_flat(painter: Painter, parts: Components, flat: Flat, item: int) -> Points:
     width, height = NOBLE_SIZE if flat.face >= FIRST_NOBLE else CARD_SIZE
-    signs = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]]) / 2
-    turn = np.array(
-        [
-            [np.cos(flat.angle), -np.sin(flat.angle)],
-            [np.sin(flat.angle), np.cos(flat.angle)],
-        ]
-    )
-    places = signs * np.array([width, height]) @ turn.T + [flat.x, flat.y]
-    corners = painter.camera.project(
-        np.hstack([places, np.full((4, 1), flat.height + _CARD_THICKNESS)])
-    )
+    outline = _outline(flat, width, height, flat.height + _CARD_THICKNESS)
+    corners = painter.camera.project(outline)
     picture = parts.faces[flat.face]
     alpha = _rounded(picture.shape[1], picture.shape[0], width)
     paste(painter, picture, alpha, corners, item)
     return corners
+
+
+def _outline(place: Flat, width: float, height: float, level: float) -> Vectors:
+    """Corners of something flat on the table, from its own top left."""
+    signs = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]]) / 2
+    cos, sin = np.cos(place.angle), np.sin(place.angle)
+    turn = np.array([[cos, -sin], [sin, cos]])
+    corners = signs * np.array([width, height]) @ turn.T + [place.x, place.y]
+    return np.hstack([corners, np.full((4, 1), level)])
 
 
 def paste(
@@ -569,8 +776,8 @@ def _edge_color(face: Image) -> np.ndarray[tuple[int], np.dtype[np.float64]]:
     return np.median(face[ring > 0].astype(np.float64), axis=0)
 
 
-def _is_inside(item: Item, size: tuple[int, int]) -> bool:
-    """Whether the whole item fits in the photo, apart from a few pixels."""
+def _is_inside(corners: Points, size: tuple[int, int]) -> bool:
+    """Whether a shape fits in the photo, apart from a few pixels."""
     slack = 4
-    low, high = item.corners.min(axis=0), item.corners.max(axis=0)
+    low, high = corners.min(axis=0), corners.max(axis=0)
     return bool((low > -slack).all() and (high < np.array(size) + slack).all())

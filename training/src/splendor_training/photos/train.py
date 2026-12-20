@@ -32,8 +32,8 @@ class Plan:
 
 
 PLANS = {
-    "detector": Plan(5_000, 4, 4e-4),
-    "reader": Plan(6_000, 48, 7e-4),
+    "detector": Plan(14_000, 4, 4e-4),
+    "reader": Plan(8_000, 48, 7e-4),
     "counter": Plan(5_000, 48, 7e-4),
 }
 
@@ -74,7 +74,7 @@ def train(
         state = torch.load(
             start / checkpoint.name, map_location=device, weights_only=True
         )
-        network.load_state_dict(state["network"])
+        _adopt(network, state["network"])
 
     loader = DataLoader(
         Samples(name, parts, seed=done + 1), plan.batch_size, num_workers=10,
@@ -114,6 +114,13 @@ def train(
             }
             torch.save({"step": step, **parts_of_state}, checkpoint)
     _export(name, network, result / f"{name}.onnx")
+
+
+def _adopt(network: nn.Module, weights: dict[str, Tensor]) -> None:
+    """Takes over all layers that still have the same size."""
+    own = network.state_dict()
+    fitting = {name: w for name, w in weights.items() if w.shape == own[name].shape}
+    network.load_state_dict({**own, **fitting})
 
 
 def to_input(images: Tensor) -> Tensor:
