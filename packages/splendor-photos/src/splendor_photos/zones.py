@@ -51,7 +51,7 @@ _WORTH_CORRECTING = 3.5
 @dataclass(frozen=True)
 class Table:
     parts: list[Placed]
-    """Everything but tokens and nobles far from the game, e.g. left in its box."""
+    """Each deck once, and nothing that lies far from the game, e.g. in its box."""
     owners: list[int | None]
     """The player who has each part, clockwise from the bottom, or nobody."""
     board: list[list[int | None]]
@@ -68,7 +68,8 @@ def divide(parts: list[Placed], players: int, tiers: list[int]) -> Table:
     if grid:
         shared |= grid.decks
         shared |= _unclaimed_nobles(parts, shared)
-    rest = [i for i in range(len(parts)) if i not in shared]
+    repeated = grid.under_decks if grid else set[int]()
+    rest = [i for i in range(len(parts)) if i not in shared | repeated]
     bank = _bank(parts, rest, shared)
     rest = [i for i in rest if i not in bank]
     outline = grid.outline if grid else None
@@ -78,7 +79,7 @@ def divide(parts: list[Placed], players: int, tiers: list[int]) -> Table:
     for seat, group in enumerate(_clockwise(parts, groups, middle)):
         for i in group:
             owners[i] = seat
-    kept = [i for i in range(len(parts)) if i not in strays]
+    kept = [i for i in range(len(parts)) if i not in strays | repeated]
     owners = [owners[i] for i in kept]
     places = {old: new for new, old in enumerate(kept)}
     board = [[None if i is None else places[i] for i in row] for row in board]
@@ -89,6 +90,8 @@ def divide(parts: list[Placed], players: int, tiers: list[int]) -> Table:
 class _Grid:
     slots: list[list[int | None]]
     decks: set[int]
+    under_decks: set[int]
+    """The same decks once more: a tall one seems to move between photos."""
     outline: Vectors
 
 
@@ -132,7 +135,14 @@ def _find_board(parts: list[Placed], tiers: list[int]) -> _Grid | None:
 
     slots = [_row(grid, places, rows, row) for row in range(_ROWS)]
     slots = [[None if i is None else cards[i] for i in row] for row in slots]
-    decks = {backs[i] for i in _decks(grid, deck_places, deck_rows)}
+    tops = [backs[i] for i in _decks(grid, deck_places, deck_rows).values()]
+    under = {
+        i
+        for i, part in enumerate(parts)
+        for top in tops
+        if part.found.face == parts[top].found.face
+        and dist(part.center, parts[top].center) < _UNTIDY_DECK
+    }
     corners = np.array([[-0.5, -0.5], [3.5, -0.5], [3.5, 2.5], [-0.5, 2.5]])
     outline = np.hstack([corners, np.ones((4, 1))]) @ grid
     for row, column in product(range(_ROWS), range(_COLUMNS)):
@@ -141,7 +151,7 @@ def _find_board(parts: list[Placed], tiers: list[int]) -> _Grid | None:
             near = [i for i in cards if dist(parts[i].center, place) < _IN_PLACE]
             free = [i for i in near if not any(i in others for others in slots)]
             slots[row][column] = free[0] if free else None
-    return _Grid(slots, decks, outline)
+    return _Grid(slots, set(tops), under - set(tops), outline)
 
 
 def _row(
@@ -183,7 +193,7 @@ def _score(
     best = np.zeros((_ROWS, _COLUMNS))
     inside = np.clip(columns, 0, _COLUMNS - 1)
     np.maximum.at(best, (rows, inside), worth)
-    decks = {int(deck_rows[i]) for i in _decks(grid, deck_places, deck_rows)}
+    decks = _decks(grid, deck_places, deck_rows)
     return float(best.sum()) + 0.8 * len(decks)
 
 
@@ -222,10 +232,10 @@ def _match(
 
 def _decks(
     grid: NDArray[np.float64], places: Vectors, rows: NDArray[np.int_]
-) -> list[int]:
-    """The nearest back of each tier on either end of its row, and those under it."""
+) -> dict[int, int]:
+    """For each tier, the nearest back on either end of its row."""
     if not len(places):
-        return []
+        return {}
     across = (places - grid[2]) @ grid[0] / float(grid[0] @ grid[0])
     along = (places - grid[2]) @ grid[1] / float(grid[1] @ grid[1])
     aside = np.minimum(np.abs(across + 1), np.abs(across - _COLUMNS))
@@ -234,12 +244,7 @@ def _decks(
     for i in np.argsort(off):
         if off[i] < 0.8:
             nearest.setdefault(int(rows[i]), int(i))
-    return [
-        i
-        for i, place in enumerate(places)
-        if (top := nearest.get(int(rows[i]))) is not None
-        and np.linalg.norm(place - places[top]) < _UNTIDY_DECK
-    ]
+    return nearest
 
 
 def _outline(part: Placed) -> Vectors:

@@ -190,6 +190,16 @@ def test_three_cards_in_a_row_may_lie_between_the_columns() -> None:
     assert faces == [40, 41, 42]
 
 
+def test_a_deck_that_seems_to_move_is_still_one() -> None:
+    again = [
+        flat(CARD, FIRST_BACK, -70, 25),
+        flat(COVERED, FIRST_BACK + 1, -80, -75),
+    ]
+    table = read(photo_of(board() + again + bottom_player(), ABOVE))
+    assert len(belongings(table, None)) == len(board())
+    assert len(belongings(table, 0)) == len(bottom_player())
+
+
 def test_mistakes_on_the_board_stay_in_view() -> None:
     spare = [flat(NOBLE, FIRST_NOBLE + i, 40 + 70 * i, -290) for i in (3, 4)]
     cards = [part for part in board() if part.face != 2]
