@@ -1,4 +1,14 @@
-import type { Card, Catalog, Effect, GameState, Hint, LogEntry, SeatKind } from './api'
+import type {
+  Card,
+  Catalog,
+  CoveredCard,
+  Effect,
+  GameState,
+  Hint,
+  LogEntry,
+  MapPart,
+  SeatKind,
+} from './api'
 import { LETTERS } from './gems'
 import { CORRECTION, picksOf } from './moves'
 
@@ -164,28 +174,39 @@ const english = {
 
   loading: 'Loading…',
   gameNotFound: 'This game no longer exists.',
-  photo: {
-    choose: 'Read from a photo',
-    reading: 'Reading the photo…',
-    table:
-      'Show all cards, nobles and the bank, with nothing cut off. Hold the camera at an angle, so that stacks can be counted, and move the box out of view.',
-    player:
-      'Show the tokens, nobles and cards of this player, at an angle. Cards must not cover each other.',
-    check: 'Check the reading',
+  scan: {
+    choose: 'Scan the table from photos',
+    more: 'Add more photos',
+    advice:
+      'Take 2 to 4 photos of the whole table, each from a different side and at an angle, so that stacks can be counted. Start from your own seat. Bought cards may overlap if their points and gems stay in view.',
+    reading: (photo: number, count: number) =>
+      count === 1 ? 'Reading the photo…' : `Reading photo ${photo} of ${count}…`,
+    joining: 'Putting the table together…',
+    title: 'Check the table',
+    views: 'Map and photos',
+    map: 'Map',
+    photo: (number: number) => `Photo ${number}`,
     found: (count: number, uncertain: number) =>
       uncertain === 0
-        ? `Recognised: ${count}. You can still change everything.`
-        : `Recognised: ${count}, of which uncertain: ${uncertain}, marked with a dashed line. You can still change everything.`,
-    nothing: 'Nothing was recognised. Try more light or a closer photo.',
-    use: 'Use this reading',
-    bankDiffers: 'The bank in the photo does not match the tokens of the players:',
+        ? `Recognised: ${count}. Tap anything to correct it.`
+        : `Recognised: ${count}, of which uncertain: ${uncertain}, marked with a dashed line. Tap anything to correct it.`,
+    nothing: 'Nothing was recognised. Try more light or closer photos.',
+    area: (number: number) => `Area ${number} belongs to`,
+    owner: 'Belongs to',
+    shared: 'The table',
+    correct: 'This is right',
+    remove: 'It is not there',
+    otherCard: 'Choose another card',
+    level: (tier: number) => `Level ${tier}`,
+    use: 'Use this table',
+    bankDiffers: 'The bank in the photos does not match the tokens of the players:',
     bankDifference: (token: string, seen: number, expected: number) =>
-      `${token}: ${seen} in the photo, ${expected} expected`,
+      `${token}: ${seen} in the photos, ${expected} expected`,
     errors: {
       photo_format: 'This file cannot be opened. Choose a JPEG or PNG photo.',
       photo_size: 'The photo is too large.',
     } as Record<string, string>,
-    otherError: 'The photo could not be read.',
+    otherError: 'The photos could not be read.',
   },
 
   connectionLost: 'No connection to the server.',
@@ -291,11 +312,28 @@ function describeTaken(id: number | null, target: string, catalog: Catalog): str
   return text.log.card(tokenName(bonus), points > 0 ? text.points(points) : null)
 }
 
-export function describeCard({ bonus, points, cost }: Card, withCost = true): string {
-  const name = tokenName(bonus)
-  return withCost
-    ? text.card(name, text.points(points), describeCounts(cost))
-    : text.cardName(name, text.points(points))
+export function describeCard(card: Card | CoveredCard, withCost = true): string {
+  const name = tokenName(card.bonus)
+  const points = text.points(card.points)
+  return withCost && 'cost' in card
+    ? text.card(name, points, describeCounts(card.cost))
+    : text.cardName(name, points)
+}
+
+export function describePart({ kind, id, count }: MapPart, catalog: Catalog): string {
+  switch (kind) {
+    case 'card':
+    case 'covered':
+      return describeCard(catalog.cards[id], kind === 'card')
+    case 'back':
+      return text.hiddenCard(id)
+    case 'noble': {
+      const { points, requirement } = catalog.nobles[id]
+      return text.noble(text.points(points), describeCounts(requirement))
+    }
+    case 'token':
+      return text.tokensOf(tokenName(id), count)
+  }
 }
 
 export function describeResult(game: GameState): string {
@@ -311,7 +349,7 @@ export function positionError(code: string): string {
 }
 
 export function photoError(code: string): string {
-  return text.photo.errors[code] ?? text.photo.otherError
+  return text.scan.errors[code] ?? text.scan.otherError
 }
 
 export function describeChoice({ move, card }: Hint, catalog: Catalog): string {

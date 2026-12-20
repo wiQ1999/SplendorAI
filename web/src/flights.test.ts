@@ -9,6 +9,7 @@ const player = (change: Partial<Player> = {}): Player => ({
   bonuses: [0, 0, 0, 0, 0],
   points: 0,
   cards: [],
+  covered: [],
   reserved: [],
   nobles: [],
   ...change,

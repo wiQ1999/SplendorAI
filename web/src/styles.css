@@ -988,34 +988,180 @@ button.stat {
   outline-offset: 2px;
 }
 
-.photo {
-  display: block;
-  max-width: 100%;
-  max-height: 60vh;
-  margin: 0 auto;
+.scan {
+  display: grid;
+  gap: 0.375rem;
 }
 
-.photo polygon {
-  fill: none;
-  stroke: #4be3b0;
-  stroke-width: 2px;
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.views button,
+.choice {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.views button[aria-pressed='true'],
+.choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.choice {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.steppers .choice .chip {
+  --size: 1.875rem;
+}
+
+.steppers .count {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 3rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.count button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.count button:disabled {
+  opacity: 0.35;
+}
+
+.owner {
+  border: 0;
+}
+
+.areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.areas label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.areas select {
+  min-height: 44px;
+  padding: 0 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.map {
+  display: block;
+  width: 100%;
+  max-height: 55svh;
+}
+
+.area polygon {
+  fill: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  stroke: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  stroke-width: 24px;
+  stroke-linejoin: round;
+}
+
+.area text {
+  fill: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.part {
+  cursor: pointer;
+}
+
+.part.noble,
+.part.back {
+  --gem: var(--surface);
+  --on-gem: var(--ink);
+}
+
+.part.back {
+  --gem: color-mix(in srgb, var(--accent) 45%, var(--surface));
+}
+
+.part polygon,
+.part ellipse {
+  fill: var(--gem);
+  stroke: color-mix(in srgb, var(--on-gem) 45%, var(--gem));
+  stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 
-.photo .uncertain polygon {
-  stroke: #ffc24a;
+.part text {
+  fill: var(--on-gem);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.part.uncertain polygon,
+.part.uncertain ellipse {
+  stroke: var(--ring);
+  stroke-width: 3px;
   stroke-dasharray: 6 4;
 }
 
-.photo text {
+.part:focus-visible {
+  outline: none;
+}
+
+.part:focus-visible polygon,
+.part:focus-visible ellipse {
+  stroke: var(--ring);
+  stroke-width: 4px;
+}
+
+.photo .part polygon,
+.photo .part ellipse {
+  fill: transparent;
+  stroke: #4be3b0;
+  stroke-width: 2px;
+}
+
+.photo .part.uncertain polygon,
+.photo .part.uncertain ellipse {
+  stroke: #ffc24a;
+}
+
+.photo .part text {
   fill: #ffffff;
   stroke: #000000;
   stroke-width: 3px;
   vector-effect: non-scaling-stroke;
   paint-order: stroke;
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
+}
+
+.small-cards .card .pips {
+  align-self: center;
+  padding: 0 0.25rem;
 }
 
 .editor .hint ul {

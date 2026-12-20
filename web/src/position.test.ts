@@ -6,6 +6,8 @@ import {
   emptyPosition,
   freeCards,
   nextEmptySlot,
+  oneOfEachLook,
+  withBought,
   withPlayerCount,
 } from './position'
 
@@ -33,6 +35,20 @@ describe('position', () => {
     expect(freeCards(position, catalog)).toEqual([1, 3])
   })
 
+  it('leaves a card for each one whose cost is unknown', () => {
+    const position = emptyPosition(2)
+    position.players[0] = withBought(position.players[0], 0, catalog)
+    expect(position.players[0].covered).toEqual([{ tier: 1, bonus: 0, points: 0 }])
+    expect(freeCards(position, catalog, 1)).toEqual([0, 1, 2])
+    position.table[0][0] = 1
+    expect(freeCards(position, catalog, 1)).toEqual([2])
+  })
+
+  it('knows a bought card when no other looks like it', () => {
+    expect(withBought(emptyPosition(2).players[0], 2, catalog).cards).toEqual([2])
+    expect(oneOfEachLook([0, 1, 2, 3], catalog)).toEqual([0, 2, 3])
+  })
+
   it('moves on to the next empty slot and wraps around', () => {
     const { table } = emptyPosition(2)
     expect(nextEmptySlot(table, { row: 2, slot: 3 })).toEqual({ row: 1, slot: 0 })
@@ -54,5 +70,7 @@ describe('position', () => {
     const [player] = emptyPosition(2).players
     expect(earnedNobles(player, catalog, [0])).toEqual([])
     expect(earnedNobles({ ...player, cards: [0, 3] }, catalog, [0])).toEqual([0])
+    const covered = [{ tier: 1, bonus: 0, points: 0 }]
+    expect(earnedNobles({ ...player, cards: [3], covered }, catalog, [0])).toEqual([0])
   })
 })

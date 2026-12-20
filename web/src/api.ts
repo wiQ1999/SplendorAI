@@ -39,23 +39,61 @@ export interface Catalog {
   reads_photos: boolean
 }
 
+export type PartKind = 'card' | 'covered' | 'back' | 'noble' | 'token'
+
+/** Clockwise from the top left corner of the thing itself. */
+export type Corners = [number, number][]
+
 /** Something recognised in a photo. */
 export interface PhotoPart {
-  kind: 'card' | 'back' | 'noble' | 'token'
-  /** Card, tier of a back, noble or color of tokens. */
+  kind: PartKind
+  /**
+   * Card, tier of a back, noble or color of tokens. For a covered card it is any card
+   * with the same tier, bonus and points.
+   */
   id: number
   /** Tokens in the stack. */
   count: number
+  /** How likely a stack has 1, 2 and more tokens. */
+  counts: number[]
   certainty: number
   /** In pixels of the photo. */
-  corners: [number, number][]
+  corners: Corners
 }
 
 export interface PhotoReading {
   width: number
   height: number
   parts: PhotoPart[]
-  table: (number | null)[][]
+}
+
+/** Something on the table, put together from all photos that show it. */
+export interface MapPart {
+  kind: PartKind
+  id: number
+  count: number
+  certainty: number
+  /** In millimetres, on a map seen from above. */
+  corners: Corners
+  /** The player who has it, in the order of turns, or nobody. */
+  owner: number | null
+  /** Row and column of a card on the shared table, from the lowest tier. */
+  slot: [number, number] | null
+  /** Where it is in each photo, if it was found there. */
+  places: (Corners | null)[]
+}
+
+export interface TableMap {
+  width: number
+  height: number
+  parts: MapPart[]
+}
+
+/** A bought card of which only the top can be seen, so its cost is unknown. */
+export interface CoveredCard {
+  tier: number
+  bonus: number
+  points: number
 }
 
 export interface Reserved {
@@ -68,6 +106,7 @@ export interface Reserved {
 export interface PlayerPosition {
   tokens: number[]
   cards: number[]
+  covered: CoveredCard[]
   reserved: Reserved[]
   nobles: number[]
 }
@@ -180,6 +219,8 @@ export const api = {
   hints: (game: GameState) =>
     request<{ hints: Hint[] }>(`/games/${game.id}/hints`, { version: game.version }),
   readPhoto: (photo: Blob) => request<PhotoReading>('/photos', photo),
+  mapTable: (photos: PhotoReading[], players: number) =>
+    request<TableMap>('/photos/map', { photos, players }),
   playBot: (game: GameState) =>
     request<GameState>(`/games/${game.id}/bot-moves`, { version: game.version }),
 }

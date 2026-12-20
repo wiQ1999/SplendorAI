@@ -1,4 +1,4 @@
-import type { Catalog, GameState, PlayerPosition, Position } from './api'
+import type { Catalog, CoveredCard, GameState, PlayerPosition, Position } from './api'
 import { GOLD, TOKENS } from './gems'
 
 const SLOTS = 4
@@ -11,6 +11,7 @@ export const nobleCount = (players: number) => players + 1
 export const emptyPlayer = (): PlayerPosition => ({
   tokens: TOKENS.map(() => 0),
   cards: [],
+  covered: [],
   reserved: [],
   nobles: [],
 })
@@ -25,9 +26,10 @@ export const emptyPosition = (players: number): Position => ({
 })
 
 export const positionOf = (game: GameState): Position => ({
-  players: game.players.map(({ tokens, cards, reserved, nobles }) => ({
+  players: game.players.map(({ tokens, cards, covered, reserved, nobles }) => ({
     tokens,
     cards,
+    covered,
     reserved,
     nobles,
   })),
@@ -63,9 +65,38 @@ export function freeCards(position: Position, catalog: Catalog, tier?: number): 
     ...position.players.flatMap((player) => player.cards),
     ...position.players.flatMap((player) => player.reserved.map(({ card }) => card)),
   ])
+  const covered = position.players.flatMap((player) => player.covered)
+  const isLeft = (id: number) => {
+    const look = catalog.cards[id]
+    const hidden = covered.filter((card) => isAlike(card, look)).length
+    const unused = cardsLike(look, catalog).filter((other) => !used.has(other)).length
+    return !used.has(id) && unused > hidden
+  }
   return catalog.cards.flatMap((card, id) =>
-    !used.has(id) && (tier === undefined || card.tier === tier) ? [id] : [],
+    isLeft(id) && (tier === undefined || card.tier === tier) ? [id] : [],
   )
+}
+
+/** Whether two cards look the same when only their top can be seen. */
+const isAlike = (one: CoveredCard, other: CoveredCard) =>
+  one.tier === other.tier && one.bonus === other.bonus && one.points === other.points
+
+export const cardsLike = (look: CoveredCard, catalog: Catalog): number[] =>
+  catalog.cards.flatMap((card, id) => (isAlike(card, look) ? [id] : []))
+
+/** One of each group of cards that differ only in their cost. */
+export const oneOfEachLook = (ids: number[], catalog: Catalog): number[] =>
+  ids.filter((id, i) =>
+    ids.slice(0, i).every((other) => !isAlike(catalog.cards[id], catalog.cards[other])),
+  )
+
+/** Adds a bought card known by its top, which is enough to tell some cards apart. */
+export function withBought(player: PlayerPosition, id: number, catalog: Catalog): PlayerPosition {
+  const { tier, bonus, points } = catalog.cards[id]
+  const look = { tier, bonus, points }
+  return cardsLike(look, catalog).length === 1
+    ? { ...player, cards: [...player.cards, id] }
+    : { ...player, covered: [...player.covered, look] }
 }
 
 export interface Slot {
@@ -84,7 +115,8 @@ export function nextEmptySlot(table: Position['table'], after: Slot): Slot | nul
 
 /** Nobles whose required cards the player owns. */
 export function earnedNobles(player: PlayerPosition, catalog: Catalog, nobles: number[]) {
-  const owned = (gem: number) => player.cards.filter((id) => catalog.cards[id].bonus === gem)
+  const cards = [...player.cards.map((id) => catalog.cards[id]), ...player.covered]
+  const owned = (gem: number) => cards.filter(({ bonus }) => bonus === gem)
   return nobles.filter((id) =>
     catalog.nobles[id].requirement.every((count, gem) => owned(gem).length >= count),
   )

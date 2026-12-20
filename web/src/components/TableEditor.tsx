@@ -8,13 +8,13 @@ import {
   type Slot,
   withPlayerCount,
 } from '../position'
-import { type BankDifference, bankDifferences, tokensIn, withPlayer, withTable } from '../photo'
+import { type BankDifference, bankDifferences, bankIn, withMap } from '../photo'
 import { positionError, text, tokenName } from '../text'
 import { CardPicker } from './CardPicker'
 import { CardView, NobleView } from './CardView'
-import { PhotoInput } from './PhotoInput'
 import { PlayerEditor } from './PlayerEditor'
 import { Sheet } from './Sheet'
+import { TableScan } from './TableScan'
 import { Chip } from './Token'
 
 const COUNTS = [2, 3, 4]
@@ -44,8 +44,8 @@ export function TableEditor({ catalog, initial, correcting, onSubmit, onCancel }
   const [choosingNobles, setChoosingNobles] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  /** Tokens in the bank, as seen in the last photo of the table. */
-  const [bankInPhoto, setBankInPhoto] = useState<number[] | null>(null)
+  /** Tokens in the bank, as seen in the last photos of the table. */
+  const [bankInPhotos, setBankInPhotos] = useState<number[] | null>(null)
 
   const { names, advised, position } = table
   const count = position.players.length
@@ -169,12 +169,15 @@ export function TableEditor({ catalog, initial, correcting, onSubmit, onCancel }
       )}
 
       {catalog.reads_photos && (
-        <PhotoInput
+        <TableScan
+          key={count}
           catalog={catalog}
-          advice={text.photo.table}
-          onUse={(reading) => {
-            setPosition(withTable(position, reading))
-            setBankInPhoto(tokensIn(reading))
+          names={names.slice(0, count)}
+          advised={advised}
+          onUse={(parts, seats) => {
+            setPosition(withMap(position, parts, seats, catalog))
+            setBankInPhotos(bankIn(parts))
+            if (parts.some(({ owner }) => owner !== null)) setStarted(true)
           }}
         />
       )}
@@ -277,7 +280,7 @@ export function TableEditor({ catalog, initial, correcting, onSubmit, onCancel }
                 </span>
               ))}
             </div>
-            {bankInPhoto && <BankCheck differences={bankDifferences(position, bankInPhoto)} />}
+            {bankInPhotos && <BankCheck differences={bankDifferences(position, bankInPhotos)} />}
           </section>
 
           {position.players.map((player, seat) => (
@@ -289,7 +292,6 @@ export function TableEditor({ catalog, initial, correcting, onSubmit, onCancel }
               catalog={catalog}
               onChange={(changed) => setPlayer(seat, changed)}
               onNoble={(id) => moveNoble(seat, id)}
-              onPhoto={(reading) => setPosition(withPlayer(position, seat, reading))}
             />
           ))}
         </>
@@ -345,10 +347,10 @@ function BankCheck({ differences }: { differences: BankDifference[] }) {
   if (differences.length === 0) return null
   return (
     <div role="status" className="hint">
-      {text.photo.bankDiffers}
+      {text.scan.bankDiffers}
       <ul>
         {differences.map(({ token, seen, expected }) => (
-          <li key={token}>{text.photo.bankDifference(tokenName(token), seen, expected)}</li>
+          <li key={token}>{text.scan.bankDifference(tokenName(token), seen, expected)}</li>
         ))}
       </ul>
     </div>

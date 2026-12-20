@@ -1,74 +1,109 @@
-import type { Catalog, PhotoPart, PhotoReading, PlayerPosition, Position } from './api'
-import { TOKENS } from './gems'
-import { bankOf, nobleCount } from './position'
+import type { Catalog, Corners, MapPart, PhotoPart, PlayerPosition, Position } from './api'
+import { GEMS, TOKENS } from './gems'
+import { bankOf, emptyPlayer, nobleCount, withBought } from './position'
 
 const LONGEST_SIDE = 4096
 const SURE = 0.8
 const MAX_RESERVED = 3
 
-export const isUncertain = (part: PhotoPart) => part.certainty < SURE
+export const isUncertain = (part: { certainty: number }) => part.certainty < SURE
 
-const idsOf = (reading: PhotoReading, kind: PhotoPart['kind']) => [
-  ...new Set(reading.parts.filter((part) => part.kind === kind).map((part) => part.id)),
-]
+/** The areas of players found on the map, in the order of turns. */
+export const areasIn = (parts: MapPart[]): number[] =>
+  [...new Set(parts.flatMap(({ owner }) => (owner === null ? [] : [owner])))].sort()
 
-/** Tokens seen in the photo: all stacks of one color added together. */
-export const tokensIn = (reading: PhotoReading) =>
+/**
+ * Gives an area to a player. Players sit in the order of turns, so this settles the
+ * others as well, unless someone has nothing on the table yet.
+ */
+export function withSeat(seats: number[], area: number, seat: number, areas: number): number[] {
+  const shift = seat - seats[area] + seats.length
+  return areas === seats.length
+    ? seats.map((old) => (old + shift) % seats.length)
+    : seats.map((old, i) => (i === area ? seat : old === seat ? seats[area] : old))
+}
+
+const tokensOf = (parts: MapPart[]) =>
   TOKENS.map((_, color) =>
-    reading.parts
+    parts
       .filter((part) => part.kind === 'token' && part.id === color)
       .reduce((sum, part) => sum + part.count, 0),
   )
 
-/** Replaces the cards and nobles on the shared table with those in the photo. */
-export function withTable(position: Position, reading: PhotoReading): Position {
-  const held = new Set(
-    position.players.flatMap((player) => [
-      ...player.cards,
-      ...player.reserved.map(({ card }) => card),
-    ]),
-  )
-  const taken = position.players.flatMap((player) => player.nobles)
-  const nobles = idsOf(reading, 'noble').filter((id) => !taken.includes(id))
+/** Tokens that nobody has, if the photos show the bank. */
+export function bankIn(parts: MapPart[]): number[] | null {
+  const bank = tokensOf(parts.filter(({ owner }) => owner === null))
+  return bank.some((count) => count > 0) ? bank : null
+}
+
+/** Fills in the position with everything on the map. `seats` tells whose each area is. */
+export function withMap(
+  position: Position,
+  parts: MapPart[],
+  seats: number[],
+  catalog: Catalog,
+): Position {
+  const unique = withoutRepeated(parts)
+  const shared = (kind: MapPart['kind']) =>
+    unique.filter((part) => part.owner === null && part.kind === kind)
+  const players = position.players.map((before, seat) => {
+    const own = unique.filter(({ owner }) => owner !== null && seats[owner] === seat)
+    return playerWith(own, before, catalog)
+  })
+  const earned = players.reduce((sum, player) => sum + player.nobles.length, 0)
   return {
     ...position,
-    table: reading.table.map((row) => row.map((id) => (held.has(id) ? null : id))),
-    nobles: nobles.slice(0, nobleCount(position.players.length) - taken.length),
+    table: tableWith(shared('card'), catalog),
+    nobles: shared('noble')
+      .map(({ id }) => id)
+      .slice(0, nobleCount(players.length) - earned),
+    players,
   }
 }
 
-/**
- * Replaces what a player has with what the photo shows. A card that lies elsewhere
- * is left there. Backs are cards reserved from a deck; other cards count as bought.
- */
-export function withPlayer(position: Position, seat: number, reading: PhotoReading): Position {
-  const others = position.players.filter((_, i) => i !== seat)
-  const elsewhere = new Set([
-    ...position.table.flat(),
-    ...others.flatMap((player) => [
-      ...player.cards,
-      ...player.reserved.map(({ card }) => card),
-    ]),
-  ])
-  const before = position.players[seat]
-  const seen = idsOf(reading, 'card').filter((id) => !elsewhere.has(id))
-  const faceUp = before.reserved.filter(({ card }) => card !== null && seen.includes(card))
-  const backs = reading.parts
-    .filter((part) => part.kind === 'back')
-    .map((part) => ({ tier: part.id, card: null, hidden: true }))
-  const taken = others.flatMap((player) => player.nobles)
-  const nobles = idsOf(reading, 'noble').filter((id) => !taken.includes(id))
-  const player: PlayerPosition = {
-    tokens: tokensIn(reading),
-    cards: seen.filter((id) => !faceUp.some(({ card }) => card === id)),
-    reserved: [...faceUp, ...backs].slice(0, MAX_RESERVED),
-    nobles,
+/** Every card and noble exists once, so the less certain of two must be a mistake. */
+function withoutRepeated(parts: MapPart[]): MapPart[] {
+  const seen = new Set<string>()
+  return parts
+    .toSorted((one, other) => other.certainty - one.certainty)
+    .filter(({ kind, id }) => {
+      if (kind !== 'card' && kind !== 'noble') return true
+      const name = `${kind} ${id}`
+      const isNew = !seen.has(name)
+      seen.add(name)
+      return isNew
+    })
+}
+
+function tableWith(cards: MapPart[], catalog: Catalog): Position['table'] {
+  const table = [0, 1, 2].map(() => Array<number | null>(4).fill(null))
+  for (const { id, slot } of cards) if (slot) table[slot[0]][slot[1]] = id
+  for (const { id } of cards.filter(({ slot }) => slot === null)) {
+    const row = table[catalog.cards[id].tier - 1]
+    const free = row.indexOf(null)
+    if (free >= 0) row[free] = id
   }
-  return {
-    ...position,
-    nobles: position.nobles.filter((id) => !nobles.includes(id)),
-    players: position.players.map((old, i) => (i === seat ? player : old)),
+  return table
+}
+
+/** Backs are reserved cards. Those known before stay known, and other cards are bought. */
+function playerWith(parts: MapPart[], before: PlayerPosition, catalog: Catalog): PlayerPosition {
+  const of = (kind: MapPart['kind']) => parts.filter((part) => part.kind === kind)
+  const known = [...before.reserved]
+  const faceDown = of('back').map(({ id: tier }) => {
+    const index = known.findIndex((card) => card.tier === tier)
+    return index < 0 ? { tier, card: null, hidden: true } : known.splice(index, 1)[0]
+  })
+  const faceUp = known.filter(({ card }) => of('card').some(({ id }) => id === card))
+  const bought = of('card').filter(({ id }) => faceUp.every(({ card }) => card !== id))
+  const player = {
+    ...emptyPlayer(),
+    tokens: tokensOf(parts),
+    cards: bought.map(({ id }) => id),
+    reserved: [...faceDown, ...faceUp].slice(0, MAX_RESERVED),
+    nobles: of('noble').map(({ id }) => id),
   }
+  return of('covered').reduce((all, { id }) => withBought(all, id, catalog), player)
 }
 
 export interface BankDifference {
@@ -77,29 +112,59 @@ export interface BankDifference {
   expected: number
 }
 
-/**
- * Colors whose tokens in the photo do not match what the players leave in the bank.
- * A photo without any tokens does not show the bank, so there is nothing to compare.
- */
+/** Colors whose tokens in the photos do not match what the players leave in the bank. */
 export function bankDifferences(position: Position, seen: number[]): BankDifference[] {
-  if (seen.every((count) => count === 0)) return []
   return bankOf(position).flatMap((expected, token) =>
     seen[token] === expected ? [] : [{ token, seen: seen[token], expected }],
   )
 }
 
-/** Short words written on the photo next to a recognised part. */
-export function labelOf(part: PhotoPart, catalog: Catalog): string {
-  switch (part.kind) {
+type Recognised = Pick<PhotoPart, 'kind' | 'id' | 'count'>
+
+/** Short words written next to a recognised part. */
+export function labelOf({ kind, id, count }: Recognised, catalog: Catalog): string {
+  switch (kind) {
     case 'token':
-      return String(part.count)
+      return String(count)
     case 'card':
-      return catalog.cards[part.id].cost.filter((count) => count > 0).join(' ')
+    case 'covered':
+      return String(catalog.cards[id].points || '')
     case 'noble':
-      return catalog.nobles[part.id].requirement.filter((count) => count > 0).join(' ')
+      return String(catalog.nobles[id].points)
     case 'back':
-      return '•'.repeat(part.id)
+      return '•'.repeat(id)
   }
+}
+
+/** The color of a part, as a class name. */
+export function colorOf({ kind, id }: Recognised, catalog: Catalog): string {
+  switch (kind) {
+    case 'token':
+      return TOKENS[id]
+    case 'card':
+    case 'covered':
+      return GEMS[catalog.cards[id].bonus]
+    default:
+      return kind
+  }
+}
+
+/** The smallest shape without hollows around all the points. */
+export function outlineOf(points: Corners): Corners {
+  const sorted = points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1])
+  const half = (ordered: Corners) => {
+    const edge: Corners = []
+    for (const [x, y] of ordered) {
+      while (edge.length > 1) {
+        const [[ax, ay], [bx, by]] = edge.slice(-2)
+        if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0) break
+        edge.pop()
+      }
+      edge.push([x, y])
+    }
+    return edge.slice(0, -1)
+  }
+  return [...half(sorted), ...half(sorted.toReversed())]
 }
 
 /** Turns any picture that the browser can open into a JPEG of a sensible size. */

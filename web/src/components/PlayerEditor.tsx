@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import type { Catalog, PhotoReading, PlayerPosition, Position } from '../api'
+import type { Catalog, PlayerPosition, Position } from '../api'
 import { TOKENS } from '../gems'
-import { earnedNobles, freeCards } from '../position'
+import { earnedNobles, freeCards, oneOfEachLook, withBought } from '../position'
 import { describeCard, text, tokenName } from '../text'
 import { CardPicker } from './CardPicker'
 import { CardView, NobleView } from './CardView'
-import { PhotoInput } from './PhotoInput'
 import { Chip } from './Token'
 
 const MAX_RESERVED = 3
@@ -19,7 +18,6 @@ interface Props {
   onChange: (player: PlayerPosition) => void
   /** Moves a noble between the table and the player. */
   onNoble: (noble: number) => void
-  onPhoto: (reading: PhotoReading) => void
 }
 
 /** Tokens, cards and nobles of one player in a game that has already started. */
@@ -30,7 +28,6 @@ export function PlayerEditor({
   catalog,
   onChange,
   onNoble,
-  onPhoto,
 }: Props) {
   const [adding, setAdding] = useState<'cards' | 'reserved' | null>(null)
 
@@ -44,7 +41,7 @@ export function PlayerEditor({
     const { tier } = catalog.cards[card]
     onChange(
       adding === 'cards'
-        ? { ...player, cards: [...player.cards, card] }
+        ? withBought(player, card, catalog)
         : { ...player, reserved: [...player.reserved, { tier, card, hidden: false }] },
     )
     if (adding === 'reserved') setAdding(null)
@@ -55,10 +52,6 @@ export function PlayerEditor({
   return (
     <section className="player-editor">
       <h3>{name}</h3>
-
-      {catalog.reads_photos && (
-        <PhotoInput catalog={catalog} advice={text.photo.player} onUse={onPhoto} />
-      )}
 
       <div className="steppers">
         {TOKENS.map((token, index) => (
@@ -78,7 +71,7 @@ export function PlayerEditor({
         ))}
       </div>
 
-      <h4>{text.ownedCardsCount(player.cards.length)}</h4>
+      <h4>{text.ownedCardsCount(player.cards.length + player.covered.length)}</h4>
       <div className="small-cards">
         {player.cards.map((id) => (
           <CardView
@@ -87,6 +80,16 @@ export function PlayerEditor({
             label={text.remove(describeCard(catalog.cards[id]))}
             onSelect={() =>
               onChange({ ...player, cards: player.cards.filter((other) => other !== id) })
+            }
+          />
+        ))}
+        {player.covered.map((card, index) => (
+          <CardView
+            key={`covered-${index}`}
+            card={card}
+            label={text.remove(describeCard(card))}
+            onSelect={() =>
+              onChange({ ...player, covered: player.covered.filter((_, i) => i !== index) })
             }
           />
         ))}
@@ -145,7 +148,12 @@ export function PlayerEditor({
       {adding && (
         <CardPicker
           title={adding === 'cards' ? text.pickOwned(name) : text.pickReserved(name)}
-          options={freeCards(position, catalog)}
+          options={
+            adding === 'cards'
+              ? oneOfEachLook(freeCards(position, catalog), catalog)
+              : freeCards(position, catalog)
+          }
+          withoutCosts={adding === 'cards'}
           catalog={catalog}
           cancelLabel={text.done}
           onPick={add}

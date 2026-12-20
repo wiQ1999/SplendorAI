@@ -1,23 +1,27 @@
-import type { Card, Noble } from '../api'
+import type { Card, CoveredCard, Noble } from '../api'
 import { GEMS } from '../gems'
 import { describeCard, describeCounts, text } from '../text'
 import { Costs, GemIcon } from './Token'
 
-/** The face of a card without any behavior. */
-export function CardFace({ card }: { card: Card }) {
+/** The face of a card without any behavior. A covered one shows its level, not its cost. */
+export function CardFace({ card }: { card: Card | CoveredCard }) {
   return (
     <>
       <span className="card-top">
         <b className="points">{card.points || ''}</b>
         <GemIcon token={card.bonus} />
       </span>
-      <Costs counts={card.cost} />
+      {'cost' in card ? (
+        <Costs counts={card.cost} />
+      ) : (
+        <span className="pips">{'•'.repeat(card.tier)}</span>
+      )}
     </>
   )
 }
 
 interface CardProps {
-  card: Card
+  card: Card | CoveredCard
   /** Replaces the description of the card for screen readers. */
   label?: string
   spot?: string

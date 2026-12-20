@@ -11,6 +11,8 @@ interface Props {
   /** Cards that can be chosen. */
   options: number[]
   catalog: Catalog
+  /** Leaves out the costs, when only the top of the card matters. */
+  withoutCosts?: boolean
   delayed?: boolean
   cancelLabel?: string
   onPick: (card: number) => void
@@ -18,12 +20,17 @@ interface Props {
 }
 
 /** Finds one of many cards in two taps: first its color, then the card. */
-export function CardPicker({ options, catalog, onPick, ...sheet }: Props) {
+export function CardPicker({ options, catalog, withoutCosts, onPick, ...sheet }: Props) {
   const countOf = (gem: number) =>
     options.filter((id) => catalog.cards[id].bonus === gem).length
   const [chosen, setChosen] = useState<number | null>(null)
   const gem = chosen ?? GEMS.findIndex((_, index) => countOf(index) > 0)
   const cards = options.filter((id) => catalog.cards[id].bonus === gem)
+
+  const cardOf = (id: number) => {
+    const { tier, bonus, points, cost } = catalog.cards[id]
+    return withoutCosts ? { tier, bonus, points } : { tier, bonus, points, cost }
+  }
 
   return (
     <Sheet {...sheet}>
@@ -43,7 +50,7 @@ export function CardPicker({ options, catalog, onPick, ...sheet }: Props) {
       </div>
       <div className="picker">
         {cards.map((id) => (
-          <CardView key={id} card={catalog.cards[id]} onSelect={() => onPick(id)} />
+          <CardView key={id} card={cardOf(id)} onSelect={() => onPick(id)} />
         ))}
       </div>
     </Sheet>
