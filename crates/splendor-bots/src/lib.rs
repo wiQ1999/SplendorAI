@@ -26,7 +26,7 @@ pub use habit::Habit;
 pub use heuristic::Weights;
 pub use mcts::{Budget, Mcts};
 pub use network::{Network, PolicyBot};
-pub use plan::{Planner, Step};
+pub use plan::{Advice, CardWorth, Demand, Planner, Purpose, Step, advise};
 pub use random::Random;
 pub use search::{MoveStats, Noise, SearchBot, SearchResult, SearchSettings, search};
 pub use spec::BotSpec;

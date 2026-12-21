@@ -10,7 +10,7 @@ use arrayvec::ArrayVec;
 use rand::SeedableRng;
 use rand::seq::SliceRandom;
 use rand_pcg::Pcg64;
-use splendor_engine::{Card, CardId, GOLD, Game, Gems, Move, Player};
+use splendor_engine::{Card, CardId, GOLD, Game, Gems, Move, Noble, Player};
 
 use crate::habit::bought_card;
 use crate::{Bot, ModelError, RankedMove};
@@ -22,7 +22,7 @@ const FOR_NOBLE_THAT_NEEDS_COLOR: f32 = 2.0;
 /// Cards with fewer points are not worth a reservation.
 const WORTH_RESERVING: u8 = 3;
 /// Breaks ties between cards that take the same number of turns.
-const FOR_MISSING_TOKEN: f32 = 0.1;
+const FOR_MISSING_GEM: f32 = 0.1;
 
 /// A part of the plan that can be left out, which shows how much it is worth.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +86,7 @@ impl Bot for Planner {
     fn rank(&mut self, view: &Game) -> Vec<RankedMove> {
         let mut moves = view.legal_moves();
         moves.shuffle(&mut self.rng);
-        let turn = Turn::new(view, self.left_out);
+        let turn = Turn::new(view, view.current_player(), self.left_out);
         let mut rated: Vec<_> = moves.into_iter().map(|mv| (mv, turn.rate(mv))).collect();
         rated.sort_by(|(_, a), (_, b)| b.partial_cmp(a).expect("ratings are numbers"));
         let unrated = |(mv, _)| RankedMove {
@@ -99,8 +99,7 @@ impl Bot for Planner {
 
 /// What a move is good for, from the least to the most urgent purpose.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
-enum Purpose {
-    None,
+pub enum Purpose {
     Collect,
     Reserve,
     Buy,
@@ -108,13 +107,63 @@ enum Purpose {
     Win,
 }
 
+/// The plan applied to one position.
+pub struct Advice {
+    /// What to do now, if it is the player's turn and the plan has an answer.
+    pub step: Option<(Purpose, Move)>,
+    /// The card to collect for, and the next one.
+    pub wanted: ArrayVec<CardId, 2>,
+    /// Cards on the table and own reserved ones.
+    pub cards: Vec<CardWorth>,
+}
+
+/// What a card is worth to a player, and how far away it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CardWorth {
+    pub card: CardId,
+    pub value: f32,
+    /// Tokens to pay.
+    pub price: u8,
+    /// Turns of collecting before the player can buy the card.
+    pub turns: u8,
+    pub demand: Demand,
+}
+
+/// Who still needs a color.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Demand {
+    pub cards: u8,
+    pub nobles: u8,
+}
+
+/// Advice for the player in `seat`, who may also be waiting for their turn.
+pub fn advise(view: &Game, seat: usize) -> Advice {
+    let turn = Turn::new(view, seat, None);
+    let mut best: (Option<Purpose>, f32) = (None, 0.0);
+    let mut step = None;
+    let moves = view.legal_moves();
+    for &mv in moves.iter().filter(|_| seat == view.current_player()) {
+        let rating = turn.rate(mv);
+        if rating.0.is_some() && (step.is_none() || rating > best) {
+            best = rating;
+            step = rating.0.map(|purpose| (purpose, mv));
+        }
+    }
+    Advice {
+        step,
+        cards: turn.in_reach().map(|id| turn.describe(id)).collect(),
+        wanted: turn.wanted,
+    }
+}
+
 /// What a player has to consider in one turn.
 struct Turn<'a> {
     view: &'a Game,
     left_out: Option<Step>,
+    seat: usize,
     me: &'a Player,
-    /// Value of one more card of each color.
-    colors: [f32; 5],
+    /// Demand for each color.
+    demand: [Demand; 5],
     /// The card to collect for, and the next one.
     wanted: ArrayVec<CardId, 2>,
     /// Cards with which an opponent would win in the next turn.
@@ -122,23 +171,24 @@ struct Turn<'a> {
 }
 
 impl<'a> Turn<'a> {
-    fn new(view: &'a Game, left_out: Option<Step>) -> Self {
+    fn new(view: &'a Game, seat: usize, left_out: Option<Step>) -> Self {
         let mut turn = Turn {
             view,
             left_out,
-            me: &view.players()[view.current_player()],
-            colors: [0.0; 5],
+            seat,
+            me: &view.players()[seat],
+            demand: [Demand::default(); 5],
             wanted: ArrayVec::new(),
             threats: Vec::new(),
         };
-        turn.colors = turn.color_values();
+        turn.demand = turn.demand();
         turn.wanted = turn.wanted_cards();
         turn.threats = turn.winning_cards_of_opponents();
         turn
     }
 
     /// Moves with the same purpose are compared by the second number.
-    fn rate(&self, mv: Move) -> (Purpose, f32) {
+    fn rate(&self, mv: Move) -> (Option<Purpose>, f32) {
         if let Some(card) = bought_card(self.view, mv) {
             return self.rate_purchase(mv, card);
         }
@@ -146,29 +196,26 @@ impl<'a> Turn<'a> {
             Move::ReserveTable { tier, slot } => {
                 let id = self.on_table(tier, slot).expect("legal moves name cards");
                 if self.threats.contains(&id) {
-                    (Purpose::Block, 0.0)
+                    (Some(Purpose::Block), 0.0)
                 } else if self.should_reserve(id) {
-                    (Purpose::Reserve, 0.0)
+                    (Some(Purpose::Reserve), 0.0)
                 } else {
-                    (Purpose::None, 0.0)
+                    (None, 0.0)
                 }
             }
             Move::TakeDifferent(_) | Move::TakeTwo(_) | Move::Return(_) => {
-                (Purpose::Collect, self.rate_tokens(mv))
+                (Some(Purpose::Collect), self.rate_tokens(mv))
             }
-            _ => (Purpose::None, 0.0),
+            _ => (None, 0.0),
         }
     }
 
-    fn rate_purchase(&self, mv: Move, card: &Card) -> (Purpose, f32) {
-        let mut next = self.view.clone();
-        next.play_unchecked(mv);
-        let after = &next.players()[self.view.current_player()];
-        if after.points >= WINNING_POINTS && self.follows(Step::Winning) {
-            return (Purpose::Win, f32::from(after.points));
+    fn rate_purchase(&self, mv: Move, card: &Card) -> (Option<Purpose>, f32) {
+        let points = self.points_after(self.me, card);
+        if points >= WINNING_POINTS && self.follows(Step::Winning) {
+            return (Some(Purpose::Win), f32::from(points));
         }
-        let paid = f32::from(self.me.token_count() - after.token_count());
-        let gain = self.worth(card) - paid;
+        let gain = self.worth(card) - f32::from(self.price(card));
         let is_threat = match mv {
             Move::BuyTable { tier, slot } => {
                 let id = self.on_table(tier, slot);
@@ -178,11 +225,11 @@ impl<'a> Turn<'a> {
         };
         if is_threat {
             // Buying the card is better than only reserving it.
-            (Purpose::Block, 1.0)
+            (Some(Purpose::Block), 1.0)
         } else if gain >= 0.0 || !self.follows(Step::Waiting) {
-            (Purpose::Buy, gain)
+            (Some(Purpose::Buy), gain)
         } else {
-            (Purpose::None, gain)
+            (None, gain)
         }
     }
 
@@ -214,35 +261,65 @@ impl<'a> Turn<'a> {
 
     /// Points of the card and what its color is worth later.
     fn worth(&self, card: &Card) -> f32 {
-        FOR_ANY_CARD + f32::from(card.points) + self.colors[card.bonus as usize]
+        let color = card.bonus as usize;
+        let Demand { cards, nobles } = self.demand[color];
+        let mut worth = FOR_ANY_CARD
+            + f32::from(card.points)
+            + FOR_CARD_THAT_NEEDS_COLOR * f32::from(cards)
+            + FOR_NOBLE_THAT_NEEDS_COLOR * f32::from(nobles);
+        if self.follows(Step::Repeating) {
+            worth -= f32::from(self.me.bonuses[color]);
+        }
+        worth
     }
 
-    fn color_values(&self) -> [f32; 5] {
-        let mut values = [0.0; 5];
+    fn demand(&self) -> [Demand; 5] {
+        let mut demand = [Demand::default(); 5];
         if self.follows(Step::Colors) {
             for card in self.in_reach().map(CardId::card) {
                 let cost = self.me.discounted_cost(card);
-                for (value, _) in values.iter_mut().zip(cost).filter(|(_, due)| *due > 0) {
-                    *value += FOR_CARD_THAT_NEEDS_COLOR;
+                for (demand, _) in demand.iter_mut().zip(cost).filter(|(_, due)| *due > 0) {
+                    demand.cards += 1;
                 }
             }
         }
         if self.follows(Step::Nobles) {
-            for noble in self.view.nobles().iter().flatten().map(|id| id.noble()) {
+            for noble in self.nobles() {
                 let needed = noble.requirement.iter().zip(&self.me.bonuses);
-                for (value, (need, own)) in values.iter_mut().zip(needed) {
-                    if own < need {
-                        *value += FOR_NOBLE_THAT_NEEDS_COLOR;
-                    }
+                for (demand, (need, own)) in demand.iter_mut().zip(needed) {
+                    demand.nobles += u8::from(own < need);
                 }
             }
         }
-        if self.follows(Step::Repeating) {
-            for (value, &own) in values.iter_mut().zip(&self.me.bonuses) {
-                *value -= f32::from(own);
-            }
+        demand
+    }
+
+    fn describe(&self, id: CardId) -> CardWorth {
+        let card = id.card();
+        CardWorth {
+            card: id,
+            value: self.worth(card),
+            price: self.price(card),
+            turns: self.turns(&missing_gems(self.me, card)),
+            demand: self.demand[card.bonus as usize],
         }
-        values
+    }
+
+    fn price(&self, card: &Card) -> u8 {
+        self.me.discounted_cost(card).iter().sum()
+    }
+
+    /// Points of the player after buying the card, with the noble that it brings.
+    fn points_after(&self, player: &Player, card: &Card) -> u8 {
+        let mut bonuses = player.bonuses;
+        bonuses[card.bonus as usize] += 1;
+        let visits = |noble: &Noble| (0..bonuses.len()).all(|i| bonuses[i] >= noble.requirement[i]);
+        let from_noble = if self.nobles().any(visits) {
+            Noble::POINTS
+        } else {
+            0
+        };
+        player.points + card.points + from_noble
     }
 
     /// Cards with the highest worth for each turn that they take.
@@ -269,7 +346,7 @@ impl<'a> Turn<'a> {
             return Vec::new();
         }
         let wins = |other: &Player, id: CardId| {
-            other.points + id.card().points >= WINNING_POINTS && can_buy(other, id)
+            self.points_after(other, id.card()) >= WINNING_POINTS && can_buy(other, id)
         };
         let cards = self.view.table().iter().flatten().flatten().copied();
         cards
@@ -277,11 +354,15 @@ impl<'a> Turn<'a> {
             .collect()
     }
 
-    /// Turns of taking tokens before the player can buy the card, and a little more for each
-    /// missing token.
+    /// Turns of collecting before the player can buy the card, and a little more for each
+    /// missing gem.
     fn turns_until(&self, player: &Player, card: &Card) -> f32 {
         let missing = missing_gems(player, card);
         let total: u8 = missing.iter().sum();
+        f32::from(self.turns(&missing)) + FOR_MISSING_GEM * f32::from(total)
+    }
+
+    fn turns(&self, missing: &Gems) -> u8 {
         let of_one_color = |(&missing, &bank): (&u8, &u8)| {
             // The first two can be taken together.
             if missing >= 2 && bank >= 4 {
@@ -291,8 +372,8 @@ impl<'a> Turn<'a> {
             }
         };
         let longest = missing.iter().zip(self.view.bank()).map(of_one_color).max();
-        let turns = total.div_ceil(3).max(longest.unwrap_or(0));
-        f32::from(turns) + FOR_MISSING_TOKEN * f32::from(total)
+        let total: u8 = missing.iter().sum();
+        total.div_ceil(3).max(longest.unwrap_or(0))
     }
 
     fn follows(&self, step: Step) -> bool {
@@ -312,8 +393,12 @@ impl<'a> Turn<'a> {
 
     fn opponents(&self) -> impl Iterator<Item = &Player> {
         let players = self.view.players().iter().enumerate();
-        let me = self.view.current_player();
-        players.filter(move |&(seat, _)| seat != me).map(|(_, p)| p)
+        let others = players.filter(|&(seat, _)| seat != self.seat);
+        others.map(|(_, player)| player)
+    }
+
+    fn nobles(&self) -> impl Iterator<Item = &'static Noble> {
+        self.view.nobles().iter().flatten().map(|id| id.noble())
     }
 }
 
