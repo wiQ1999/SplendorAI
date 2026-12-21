@@ -27,6 +27,7 @@ type _PlayerPosition = tuple[
 type _EffectKind = Literal[
     "finishes", "points", "noble", "noble_progress", "unlocks", "denies"
 ]
+type _PlanStep = Literal["win", "block", "buy", "reserve", "collect"]
 
 CARDS: tuple[Card, ...]
 NOBLES: tuple[Noble, ...]
@@ -188,3 +189,42 @@ class Effect:
 
 def effects(game: Game, move: str) -> list[Effect]:
     """What a legal move of the current player changes."""
+
+@final
+class CardWorth:
+    """What a card is worth to one player, and how far away it is."""
+
+    @property
+    def card(self) -> int: ...
+    @property
+    def value(self) -> float: ...
+    @property
+    def price(self) -> int:
+        """Tokens to pay."""
+    @property
+    def turns(self) -> int:
+        """Turns of collecting before the player can buy the card."""
+    @property
+    def cards(self) -> int:
+        """Cards within reach that still need its color."""
+    @property
+    def nobles(self) -> int:
+        """Nobles that still need its color."""
+
+@final
+class Plan:
+    """What the simple plan from the strategy guide says about a position."""
+
+    @property
+    def step(self) -> _PlanStep | None:
+        """`None` when it is not the player's turn or the plan has no answer."""
+    @property
+    def move(self) -> str | None: ...
+    @property
+    def wanted(self) -> list[int]:
+        """The card to collect for, and the next one."""
+    @property
+    def cards(self) -> list[CardWorth]:
+        """Cards on the table and those reserved by the player."""
+
+def plan(game: Game, player: int) -> Plan: ...

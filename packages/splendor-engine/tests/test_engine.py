@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game, effects
+from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game, effects, plan
 
 
 def test_constants() -> None:
@@ -107,3 +107,13 @@ def test_only_mcts_estimates_win_chance() -> None:
     assert Bot.greedy(0).rank(game)[0].win_chance is None
     chance = Bot.mcts(20, 1, 0).rank(game)[0].win_chance
     assert chance is not None and 0 <= chance <= 1
+
+
+def test_plan_judges_cards_for_any_player() -> None:
+    game = Game(2, 1)
+    mine = plan(game, 0)
+    assert mine.step == "collect" and mine.move in game.legal_moves()
+    assert len(mine.cards) == 12 and len(mine.wanted) == 2
+    assert plan(game, 1).step is None
+    with pytest.raises(ValueError):
+        plan(game, 2)
