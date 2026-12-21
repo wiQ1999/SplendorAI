@@ -370,6 +370,13 @@ impl Game {
         view
     }
 
+    /// Continues the game as if all nobles were gone, to see what they are worth.
+    pub fn dismiss_nobles(&mut self) {
+        if self.phase != Phase::ChooseNoble {
+            self.nobles.iter_mut().for_each(|noble| *noble = None);
+        }
+    }
+
     /// Replaces unknown cards with random ones consistent with the position.
     pub fn determinize(&mut self, rng: &mut impl Rng) {
         for id in self.guessed.iter() {

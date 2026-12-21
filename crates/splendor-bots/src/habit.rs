@@ -25,13 +25,18 @@ pub enum Habit {
     /// Doing something else although any card could be bought.
     PostponingCards,
     BuyingLevelOne,
+    /// Buying or reserving cards of level 2.
+    LevelTwo,
+    LevelThree,
+    /// Planning with nobles in mind. Without it they come only by accident.
+    Nobles,
     /// Buying cards without points when there are already many cards.
     BuildingLate,
     /// Buying a card without points in a color owned several times.
     RepeatingColors,
 }
 
-const NAMES: [(&str, Habit); 10] = [
+const NAMES: [(&str, Habit); 13] = [
     ("reserving", Habit::Reserving),
     ("reserving-blind", Habit::ReservingBlind),
     ("denying", Habit::Denying),
@@ -40,6 +45,9 @@ const NAMES: [(&str, Habit); 10] = [
     ("postponing-points", Habit::PostponingPoints),
     ("postponing-cards", Habit::PostponingCards),
     ("buying-level-one", Habit::BuyingLevelOne),
+    ("level-two", Habit::LevelTwo),
+    ("level-three", Habit::LevelThree),
+    ("nobles", Habit::Nobles),
     ("building-late", Habit::BuildingLate),
     ("repeating-colors", Habit::RepeatingColors),
 ];
@@ -83,6 +91,9 @@ impl Habit {
                 is_main && bought.is_none() && legal.iter().any(|&other| is_purchase(other))
             }
             Habit::BuyingLevelOne => bought.is_some_and(|card| card.tier == 1),
+            Habit::LevelTwo => level_of(mv, bought) == Some(2),
+            Habit::LevelThree => level_of(mv, bought) == Some(3),
+            Habit::Nobles => false,
             Habit::BuildingLate => {
                 player.cards.len() >= MANY_CARDS && bought.is_some_and(|card| card.points == 0)
             }
@@ -95,6 +106,13 @@ impl Habit {
 
 fn is_reservation(mv: Move) -> bool {
     matches!(mv, Move::ReserveTable { .. } | Move::ReserveDeck { .. })
+}
+
+fn level_of(mv: Move, bought: Option<&Card>) -> Option<u8> {
+    match mv {
+        Move::ReserveTable { tier, .. } | Move::ReserveDeck { tier } => Some(tier),
+        _ => bought.map(|card| card.tier),
+    }
 }
 
 fn is_denying(view: &Game, mv: Move) -> bool {

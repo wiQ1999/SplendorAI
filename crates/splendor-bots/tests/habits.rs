@@ -64,6 +64,15 @@ fn points_are_taken_at_once_when_waiting_is_forbidden() {
 }
 
 #[test]
+fn a_style_forbids_a_whole_level() {
+    let game = game([0, 3, 0, 4, 0, 1], [0; 6]);
+    let chosen = choice_without("level-two", &game).to_string();
+    assert!(!chosen.contains(" 2/"));
+    let chosen = choice_without("nobles", &game);
+    assert!(game.legal_moves().contains(&chosen));
+}
+
+#[test]
 fn unknown_habits_are_rejected() {
     assert!(
         "search,evolved,20,without=cheating"

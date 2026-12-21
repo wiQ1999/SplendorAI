@@ -21,7 +21,7 @@ pub struct SearchSettings {
     pub first_visit_penalty: f32,
     /// Random change of the priors of the first move, used only for training.
     pub noise: Option<Noise>,
-    /// Not used by the player to move. The others may, also later in the search.
+    /// Not used by the player to move, now and later in the search. The others may.
     pub given_up: Option<Habit>,
 }
 
@@ -120,6 +120,9 @@ impl Tree<'_> {
     fn iterate(&mut self, view: &Game, rng: &mut Pcg64) {
         let mut game = view.clone();
         game.determinize(rng);
+        if self.settings.given_up == Some(Habit::Nobles) {
+            game.dismiss_nobles();
+        }
 
         let mut path: Vec<Step> = Vec::new();
         let mut node = ROOT;
@@ -131,8 +134,10 @@ impl Tree<'_> {
                 break chances;
             }
             let mut actions = legal_actions(&game);
-            if let (ROOT, Some(habit)) = (node, self.settings.given_up) {
-                actions = habit.give_up(view, actions);
+            if let Some(habit) = self.settings.given_up
+                && game.current_player() == view.current_player()
+            {
+                actions = habit.give_up(&game, actions);
             }
             if let [forced] = actions[..] {
                 advance(&mut game, forced.mv, rng);
