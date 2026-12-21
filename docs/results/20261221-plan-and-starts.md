@@ -3,7 +3,7 @@
 ID: 20261221-plan-and-starts · Status: przyjęte
 Zastępuje: 20261220-strategy-of-alphazero (sections *What the habits are worth* and *Scoring sheet*)
 
-A plan of five steps that a person can follow wins 81%, 58% and 39% of games against Greedy bots with 2, 3 and 4 players, where an equal bot would win 50%, 33% and 25%. It is clearly stronger than the scoring sheet it replaces. The start changes little: the number of players decides which cards to aim for, and the cards on the table move the results by a few percentage points.
+A plan of five steps that a person can follow wins 82%, 62% and 45% of games against Greedy bots with 2, 3 and 4 players, where an equal bot would win 50%, 33% and 25%. It is clearly stronger than the scoring sheet it replaces. The start changes little: the number of players decides which cards to aim for, and the cards on the table move the results by a few percentage points.
 
 The advice is in [the strategy guide](../strategy-guide.md), all numbers are in [the data file](20261221-plan-and-starts.json), and the method is in [AI lab](../ai-lab.md#strategies). Margins are 95% confidence intervals.
 
@@ -15,34 +15,35 @@ Wins against Greedy:
 
 | Left out | 2 players | 3 players | 4 players |
 |---|---|---|---|
-| **Nothing** | **81.0% ± 1.0** | **58.3% ± 1.0** | **39.4% ± 0.9** |
-| Nobles in the value of a card | 54.2% ± 1.3 | 38.0% ± 1.0 | 26.9% ± 0.8 |
-| Collecting for chosen cards | 61.9% ± 1.2 | 35.2% ± 1.0 | 17.1% ± 0.7 |
-| Preferring cards that take few turns | 66.6% ± 1.2 | 46.4% ± 1.0 | 28.2% ± 0.8 |
-| Winning before anything else | 75.6% ± 1.1 | 51.6% ± 1.0 | 33.8% ± 0.8 |
-| Waiting when a card costs more than it is worth | 72.9% ± 1.1 | 51.9% ± 1.0 | 37.5% ± 0.9 |
-| Valuing a color less with each card of it | 73.2% ± 1.1 | 53.5% ± 1.0 | 38.8% ± 0.9 |
-| Valuing colors that other cards cost | 72.2% ± 1.1 | 58.4% ± 1.0 | 40.5% ± 0.9 |
-| Stopping an opponent who is about to win | 77.1% ± 1.1 | 56.4% ± 1.0 | 37.6% ± 0.9 |
-| Reserving the wanted card | 80.8% ± 1.0 | 57.7% ± 1.0 | 39.0% ± 0.9 |
+| **Nothing** | **82.3% ± 1.0** | **62.5% ± 1.0** | **44.9% ± 0.9** |
+| Nobles in the value of a card | 57.8% ± 1.2 | 41.5% ± 1.0 | 31.4% ± 0.8 |
+| Collecting for chosen cards | 63.6% ± 1.2 | 38.4% ± 1.0 | 20.4% ± 0.7 |
+| Preferring cards that take few turns | 68.4% ± 1.2 | 50.1% ± 1.0 | 32.7% ± 0.8 |
+| Winning before anything else | 75.8% ± 1.1 | 52.5% ± 1.0 | 35.0% ± 0.9 |
+| Waiting when a card costs more than it is worth | 73.9% ± 1.1 | 56.2% ± 1.0 | 42.8% ± 0.9 |
+| Valuing a color less with each card of it | 75.0% ± 1.1 | 57.5% ± 1.0 | 44.0% ± 0.9 |
+| Valuing colors that other cards cost | 74.0% ± 1.1 | 62.3% ± 1.0 | 45.8% ± 0.9 |
+| Stopping an opponent who is about to win | 77.5% ± 1.1 | 57.2% ± 1.0 | 39.0% ± 0.9 |
+| Reserving the wanted card | 82.1% ± 1.0 | 61.9% ± 1.0 | 44.8% ± 0.9 |
 
 Wins against Evolved, which is stronger:
 
 | Left out | 2 players | 3 players | 4 players |
 |---|---|---|---|
-| **Nothing** | **28.0% ± 1.1** | **25.2% ± 0.9** | **19.6% ± 0.7** |
-| Nobles in the value of a card | 14.9% ± 0.9 | 11.0% ± 0.6 | 9.5% ± 0.5 |
-| Collecting for chosen cards | 14.6% ± 0.9 | 13.6% ± 0.7 | 8.6% ± 0.5 |
-| Preferring cards that take few turns | 18.2% ± 1.0 | 17.6% ± 0.8 | 11.3% ± 0.6 |
-| Winning before anything else | 21.4% ± 1.0 | 20.1% ± 0.8 | 16.0% ± 0.7 |
-| Waiting when a card costs more than it is worth | 18.8% ± 1.0 | 22.0% ± 0.9 | 18.0% ± 0.7 |
-| Valuing a color less with each card of it | 19.9% ± 1.0 | 22.6% ± 0.9 | 18.8% ± 0.7 |
-| Valuing colors that other cards cost | 21.5% ± 1.0 | 25.2% ± 0.9 | 20.5% ± 0.7 |
-| Stopping an opponent who is about to win | 24.8% ± 1.1 | 25.4% ± 0.9 | 19.4% ± 0.7 |
-| Reserving the wanted card | 26.3% ± 1.1 | 24.1% ± 0.9 | 18.8% ± 0.7 |
+| **Nothing** | **30.2% ± 1.2** | **27.5% ± 0.9** | **22.6% ± 0.7** |
+| Nobles in the value of a card | 16.9% ± 0.9 | 13.1% ± 0.7 | 11.2% ± 0.6 |
+| Collecting for chosen cards | 15.9% ± 0.9 | 14.8% ± 0.7 | 10.0% ± 0.5 |
+| Preferring cards that take few turns | 19.7% ± 1.0 | 19.2% ± 0.8 | 13.4% ± 0.6 |
+| Winning before anything else | 21.5% ± 1.0 | 20.4% ± 0.8 | 16.3% ± 0.7 |
+| Waiting when a card costs more than it is worth | 20.5% ± 1.0 | 24.0% ± 0.9 | 20.8% ± 0.7 |
+| Valuing a color less with each card of it | 22.0% ± 1.0 | 24.8% ± 0.9 | 21.5% ± 0.7 |
+| Valuing colors that other cards cost | 23.2% ± 1.1 | 26.9% ± 0.9 | 23.3% ± 0.8 |
+| Stopping an opponent who is about to win | 25.4% ± 1.1 | 25.9% ± 0.9 | 20.4% ± 0.7 |
+| Reserving the wanted card | 28.6% ± 1.1 | 26.6% ± 0.9 | 21.8% ± 0.7 |
 
 - **Three parts carry the plan:** nobles, collecting for a chosen card, and choosing one that takes few turns.
-- **Reserving hardly helps this plan.** Against Greedy there is no clear effect, against Evolved at most 2 points. In a trial on an earlier version, reserving one expensive card early lowered the wins against Greedy for four players from about 40% to 30%. AlphaZero gains a lot from reserving, but it plans many turns ahead.
+- **Reserving hardly helps this plan.** Against Greedy there is no clear effect, against Evolved at most 2 points, about as much as the margin. In a trial on an earlier version, reserving one expensive card early lowered the wins against Greedy for four players from about 40% to 30%. AlphaZero gains a lot from reserving, but it plans many turns ahead.
+- **Nobles count when someone is about to win.** A first version of the bot forgot the 3 points of a noble when it checked whether a purchase wins or whether an opponent is about to win. Fixing this added 1 to 6 points to the wins.
 - **The exact numbers matter little.** Other values close to the chosen ones gave similar results, so they were rounded to be easy to remember.
 
 ## Strength
@@ -51,16 +52,16 @@ All bots in one tournament on new deals: 11,200 games for two players, 6000 for 
 
 | Bot | Wins, 2 players | 3 players | 4 players | Rating, 2 / 3 / 4 players |
 |---|---|---|---|---|
-| AlphaZero | 97.4% ± 0.6 | 86.1% ± 1.4 | 77.5% ± 1.3 | 2071 / 1715 / 1580 |
-| AlphaZero without search | 84.6% ± 1.3 | 68.8% ± 1.9 | 60.4% ± 1.5 | 1761 / 1558 / 1469 |
-| Evolved | 64.2% ± 1.8 | 40.6% ± 2.1 | 23.3% ± 1.3 | 1406 / 1288 / 1185 |
-| **Plan** | **54.1% ± 1.8** | **30.7% ± 1.9** | **21.6% ± 1.3** | **1269 / 1188 / 1168** |
-| Tree with 256 answers | 48.6% ± 1.9 | 23.5% ± 1.8 | 7.8% ± 0.8 | 1197 / 1105 / 955 |
-| Greedy | 34.9% ± 1.8 | 14.0% ± 1.4 | 9.9% ± 0.9 | 1000 / 1000 / 1000 |
-| Tree with 8 answers | 13.1% ± 1.2 | 1.4% ± 0.5 | 0.1% ± 0.1 | 525 / 573 / 245 |
-| Random | 3.0% ± 0.6 | 0.0% ± 0.1 | 0.0% ± 0.0 | 269 / 56 / −169 |
+| AlphaZero | 97.4% ± 0.6 | 86.1% ± 1.4 | 77.2% ± 1.3 | 2075 / 1722 / 1593 |
+| AlphaZero without search | 84.7% ± 1.3 | 68.8% ± 1.9 | 60.1% ± 1.5 | 1768 / 1565 / 1481 |
+| Evolved | 63.8% ± 1.8 | 40.1% ± 2.1 | 22.8% ± 1.3 | 1406 / 1291 / 1196 |
+| **Plan** | **55.2% ± 1.8** | **32.2% ± 1.9** | **23.4% ± 1.3** | **1290 / 1211 / 1203** |
+| Tree with 256 answers | 48.4% ± 1.9 | 23.1% ± 1.7 | 7.8% ± 0.8 | 1200 / 1107 / 973 |
+| Greedy | 34.6% ± 1.8 | 13.6% ± 1.4 | 9.1% ± 0.9 | 1000 / 1000 / 1000 |
+| Tree with 8 answers | 13.1% ± 1.2 | 1.2% ± 0.5 | 0.1% ± 0.1 | 528 / 560 / 290 |
+| Random | 3.0% ± 0.6 | 0.0% ± 0.1 | 0.0% ± 0.0 | 273 / 62 / −153 |
 
-For two players the plan wins 84% of games against Greedy here, 27% against Evolved and 1.5% against AlphaZero. In an earlier tournament with the scoring sheet at the same tables, the plan was rated 1259 / 1195 / 1155 and the sheet 1127 / 1116 / 1093.
+For two players the plan wins 87% of games against Greedy here, 30% against Evolved and 1.8% against AlphaZero. With four players it is as strong as Evolved. In an earlier tournament with the scoring sheet at the same tables, the plan was rated 1259 / 1195 / 1155 and the sheet 1127 / 1116 / 1093.
 
 ## What the start changes
 

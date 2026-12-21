@@ -6,7 +6,7 @@ Everything here was measured in games between bots, so it does not prove that th
 
 ## Your plan for every turn
 
-Go through the list from the top and do the first thing that is possible.
+Go through the list from the top and do the first thing that is possible. To see the plan for your own table, turn on *Live plan* during a game: every card then shows its profit and how many turns away it is, and the card to collect for is marked.
 
 1. **Win.** Buy the card that brings you to 15 points. Remember the 3 points of a noble.
 2. **Stop an opponent who is about to win.** If an opponent can reach 15 points with a card from the table, buy or reserve that card.
@@ -37,20 +37,20 @@ A bot that only follows this plan was put at a table where all others are Greedy
 | | 2 players | 3 players | 4 players |
 |---|---|---|---|
 | *Equal bot* | *50%* | *33%* | *25%* |
-| **Whole plan** | **81%** | **58%** | **39%** |
-| Without nobles in the value of a card | 54% | 38% | 27% |
-| Taking any gems instead of collecting for a card | 62% | 35% | 17% |
-| Ignoring how many turns a card takes | 67% | 46% | 28% |
-| Without step 1, winning at once | 76% | 52% | 34% |
-| Buying also at a loss | 73% | 52% | 38% |
-| Without the −1 for colors you have | 73% | 53% | (39%) |
-| Without the ½ for other cards | 72% | (58%) | (40%) |
-| Without step 2, stopping an opponent | 77% | 56% | 38% |
-| Without step 4, reserving | (81%) | (58%) | (39%) |
+| **Whole plan** | **82%** | **63%** | **45%** |
+| Without nobles in the value of a card | 58% | 41% | 31% |
+| Taking any gems instead of collecting for a card | 64% | 38% | 20% |
+| Ignoring how many turns a card takes | 68% | 50% | 33% |
+| Without step 1, winning at once | 76% | 52% | 35% |
+| Buying also at a loss | 74% | 56% | 43% |
+| Without the −1 for colors you have | 75% | 57% | (44%) |
+| Without the ½ for other cards | 74% | (62%) | (46%) |
+| Without step 2, stopping an opponent | 78% | 57% | 39% |
+| Without step 4, reserving | (82%) | (62%) | (45%) |
 
 If the whole plan is too much to remember, keep three things: **collect for one chosen card, choose one that takes few turns, and prefer colors that nobles need.**
 
-The plan is a good start, not the best play. It wins about 80 games of 100 against Greedy for two players, but only 1 or 2 against AlphaZero.
+The plan is a good start, not the best play. It wins more than 80 games of 100 against Greedy for two players, but only 1 or 2 against AlphaZero.
 
 ## At the start
 

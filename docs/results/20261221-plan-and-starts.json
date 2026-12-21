@@ -2306,9 +2306,9 @@
    "games": 11200,
    "seed": 64,
    "threads": 6,
-   "code_version": "b5f2c1f",
+   "code_version": "ddd083d",
    "unfinished": 2,
-   "average_rounds": 27.615892857142857,
+   "average_rounds": 27.620089285714286,
    "bots": [
     {
      "name": "greedy",
@@ -2316,79 +2316,79 @@
      "rating": 1000.0000000000001,
      "rating_margin": 1.1368683772161603e-13,
      "games": 2800,
-     "win_rate": 0.3492857142857143,
-     "win_rate_margin": 0.01765885896653575,
-     "milliseconds_per_move": 0.005650412691882441
+     "win_rate": 0.3460714285714286,
+     "win_rate_margin": 0.017620778217774604,
+     "milliseconds_per_move": 0.007030959390145136
     },
     {
      "name": "random",
      "bot": "random",
-     "rating": 269.19951559184267,
-     "rating_margin": 63.20642066283267,
+     "rating": 272.66378410692823,
+     "rating_margin": 64.45343461584628,
      "games": 2800,
      "win_rate": 0.03,
      "win_rate_margin": 0.006318639093982184,
-     "milliseconds_per_move": 0.0005903456035178728
+     "milliseconds_per_move": 0.000672769755435483
     },
     {
      "name": "evolved",
      "bot": "evolved",
-     "rating": 1405.7094757169418,
-     "rating_margin": 31.882140631818743,
+     "rating": 1406.341473739813,
+     "rating_margin": 30.535205924746833,
      "games": 2800,
-     "win_rate": 0.6423214285714286,
-     "win_rate_margin": 0.01775414335443983,
-     "milliseconds_per_move": 0.006724645403377111
+     "win_rate": 0.6376785714285714,
+     "win_rate_margin": 0.017804303026234976,
+     "milliseconds_per_move": 0.008297592516164534
     },
     {
      "name": "plan",
      "bot": "plan",
-     "rating": 1269.100310754061,
-     "rating_margin": 27.58264437837977,
+     "rating": 1290.354426809505,
+     "rating_margin": 29.214097357988976,
      "games": 2800,
-     "win_rate": 0.54125,
-     "win_rate_margin": 0.018457124809948055,
-     "milliseconds_per_move": 0.0036399943526407544
+     "win_rate": 0.5519642857142857,
+     "win_rate_margin": 0.018419967596334148,
+     "milliseconds_per_move": 0.004304753780439906
     },
     {
      "name": "tree-8",
      "bot": "rules,E:\\SplendorAI\\runs\\strategy\\rules-8.safetensors",
-     "rating": 524.5101822135442,
-     "rating_margin": 53.02466572281577,
+     "rating": 527.992185179836,
+     "rating_margin": 54.19609844346269,
      "games": 2800,
      "win_rate": 0.13053571428571428,
      "win_rate_margin": 0.012478650017129257,
-     "milliseconds_per_move": 0.016402824661063006
+     "milliseconds_per_move": 0.019687260121977558
     },
     {
      "name": "tree-256",
      "bot": "rules,E:\\SplendorAI\\runs\\strategy\\rules-256.safetensors",
-     "rating": 1197.1868385345845,
-     "rating_margin": 28.961311210019517,
+     "rating": 1200.2474789546502,
+     "rating_margin": 27.8617332589057,
      "games": 2800,
-     "win_rate": 0.48642857142857143,
-     "win_rate_margin": 0.018513435661702556,
-     "milliseconds_per_move": 0.023969390876609074
+     "win_rate": 0.4835714285714286,
+     "win_rate_margin": 0.018510259317470405,
+     "milliseconds_per_move": 0.029160085899930254
     },
     {
      "name": "alphazero-instinct",
      "bot": "policy,D:\\Programowanie\\Python\\SplendorAI\\models\\alphazero.safetensors",
-     "rating": 1760.9052819869744,
-     "rating_margin": 43.17413455980113,
+     "rating": 1767.897743793374,
+     "rating_margin": 43.02600156556548,
      "games": 2800,
-     "win_rate": 0.84625,
-     "win_rate_margin": 0.01336084601550366,
-     "milliseconds_per_move": 0.022146814495691843
+     "win_rate": 0.8466071428571429,
+     "win_rate_margin": 0.013348134935263425,
+     "milliseconds_per_move": 0.025768314862896588
     },
     {
      "name": "alphazero",
      "bot": "search,D:\\Programowanie\\Python\\SplendorAI\\models\\alphazero.safetensors,400",
-     "rating": 2070.8328328430416,
-     "rating_margin": 53.95058358500626,
+     "rating": 2075.0107260057534,
+     "rating_margin": 58.64269789877028,
      "games": 2800,
-     "win_rate": 0.9739285714285715,
-     "win_rate_margin": 0.005902323694952687,
-     "milliseconds_per_move": 7.875432814236604
+     "win_rate": 0.9735714285714285,
+     "win_rate_margin": 0.005941523373681201,
+     "milliseconds_per_move": 9.625467514467294
     }
    ],
    "pairs": [
@@ -2396,7 +2396,7 @@
      null,
      0.995,
      0.08875,
-     0.1575,
+     0.135,
      0.9325,
      0.26125,
      0.0075,
@@ -2416,21 +2416,21 @@
      0.91125,
      1.0,
      null,
-     0.735,
+     0.7025,
      0.9975,
      0.76125,
      0.07875,
      0.0125
     ],
     [
-     0.8425,
+     0.865,
      1.0,
-     0.265,
+     0.2975,
      null,
      0.97625,
-     0.62375,
-     0.06625,
-     0.015
+     0.64375,
+     0.06375,
+     0.0175
     ],
     [
      0.0675,
@@ -2446,7 +2446,7 @@
      0.73875,
      0.9975,
      0.23875,
-     0.37625,
+     0.35625,
      0.9775,
      null,
      0.06875,
@@ -2456,7 +2456,7 @@
      0.9925,
      1.0,
      0.92125,
-     0.93375,
+     0.93625,
      1.0,
      0.93125,
      null,
@@ -2466,7 +2466,7 @@
      0.9975,
      1.0,
      0.9875,
-     0.985,
+     0.9825,
      1.0,
      0.9925,
      0.855,
@@ -2480,9 +2480,9 @@
    "games": 6000,
    "seed": 64,
    "threads": 6,
-   "code_version": "b5f2c1f",
+   "code_version": "ddd083d",
    "unfinished": 0,
-   "average_rounds": 25.652666666666665,
+   "average_rounds": 25.658666666666665,
    "bots": [
     {
      "name": "greedy",
@@ -2490,79 +2490,79 @@
      "rating": 1000.0,
      "rating_margin": 1.1368683772161603e-13,
      "games": 2319,
-     "win_rate": 0.1403622250970246,
-     "win_rate_margin": 0.014138019126288415,
-     "milliseconds_per_move": 0.007300445148382794
+     "win_rate": 0.13605002156101767,
+     "win_rate_margin": 0.013954018793998777,
+     "milliseconds_per_move": 0.008266357150001668
     },
     {
      "name": "random",
      "bot": "random",
-     "rating": 55.6509550478894,
-     "rating_margin": 179.07261838709638,
+     "rating": 61.78322056760135,
+     "rating_margin": 178.47077105545407,
      "games": 2196,
      "win_rate": 0.0004553734061930783,
      "win_rate_margin": 0.0008923286353579007,
-     "milliseconds_per_move": 0.0007926019765038067
+     "milliseconds_per_move": 0.0008845968545447666
     },
     {
      "name": "evolved",
      "bot": "evolved",
-     "rating": 1287.597432801999,
-     "rating_margin": 29.76689662377214,
+     "rating": 1290.5572506259402,
+     "rating_margin": 31.937588759025175,
      "games": 2184,
-     "win_rate": 0.40636446886446886,
-     "win_rate_margin": 0.020599067547601383,
-     "milliseconds_per_move": 0.008953362244721657
+     "win_rate": 0.40132783882783885,
+     "win_rate_margin": 0.020557671845273195,
+     "milliseconds_per_move": 0.010152853319519985
     },
     {
      "name": "plan",
      "bot": "plan",
-     "rating": 1188.3126160831494,
-     "rating_margin": 26.87446194793654,
+     "rating": 1210.6542816134288,
+     "rating_margin": 27.435960576932303,
      "games": 2280,
-     "win_rate": 0.30723684210526314,
-     "win_rate_margin": 0.01893728371684004,
-     "milliseconds_per_move": 0.004717457666357983
+     "win_rate": 0.3221491228070175,
+     "win_rate_margin": 0.0191815724109224,
+     "milliseconds_per_move": 0.005623204693826956
     },
     {
      "name": "tree-8",
      "bot": "rules,E:\\SplendorAI\\runs\\strategy\\rules-8.safetensors",
-     "rating": 572.662185282056,
-     "rating_margin": 70.40803499373357,
+     "rating": 560.0801360433647,
+     "rating_margin": 71.96860037460817,
      "games": 2211,
-     "win_rate": 0.013568521031207599,
-     "win_rate_margin": 0.004822379868548617,
-     "milliseconds_per_move": 0.018862197897837586
+     "win_rate": 0.012211668928086838,
+     "win_rate_margin": 0.004578056588287074,
+     "milliseconds_per_move": 0.02149316688421076
     },
     {
      "name": "tree-256",
      "bot": "rules,E:\\SplendorAI\\runs\\strategy\\rules-256.safetensors",
-     "rating": 1104.9698557855922,
-     "rating_margin": 31.807878419435724,
+     "rating": 1106.9656062360618,
+     "rating_margin": 29.40505424756134,
      "games": 2235,
-     "win_rate": 0.23512304250559285,
-     "win_rate_margin": 0.017581693019593014,
-     "milliseconds_per_move": 0.028104454492171145
+     "win_rate": 0.23109619686800895,
+     "win_rate_margin": 0.017476308855879027,
+     "milliseconds_per_move": 0.03186420017753362
     },
     {
      "name": "alphazero-instinct",
      "bot": "policy,D:\\Programowanie\\Python\\SplendorAI\\models\\alphazero.safetensors",
-     "rating": 1557.8582552701696,
-     "rating_margin": 31.366881951278856,
+     "rating": 1565.1877772695839,
+     "rating_margin": 34.195715054689686,
      "games": 2373,
      "win_rate": 0.6883691529709229,
      "win_rate_margin": 0.018635374403938105,
-     "milliseconds_per_move": 0.03463260474159558
+     "milliseconds_per_move": 0.04223595672963863
     },
     {
      "name": "alphazero",
      "bot": "search,D:\\Programowanie\\Python\\SplendorAI\\models\\alphazero.safetensors,400",
-     "rating": 1715.4309061566694,
-     "rating_margin": 36.42557652506912,
+     "rating": 1722.333257659136,
+     "rating_margin": 36.32074946599107,
      "games": 2202,
-     "win_rate": 0.8612624886466849,
-     "win_rate_margin": 0.014438169307534924,
-     "milliseconds_per_move": 8.230319657058084
+     "win_rate": 0.8608083560399636,
+     "win_rate_margin": 0.01445796713539631,
+     "milliseconds_per_move": 10.487416189047522
     }
    ],
    "pairs": null
@@ -2573,9 +2573,9 @@
    "games": 8000,
    "seed": 64,
    "threads": 6,
-   "code_version": "b5f2c1f",
+   "code_version": "ddd083d",
    "unfinished": 0,
-   "average_rounds": 24.173125,
+   "average_rounds": 24.176,
    "bots": [
     {
      "name": "greedy",
@@ -2583,79 +2583,79 @@
      "rating": 1000.0,
      "rating_margin": 0.0,
      "games": 3940,
-     "win_rate": 0.09873096446700508,
-     "win_rate_margin": 0.009314549938146535,
-     "milliseconds_per_move": 0.009127614409689705
+     "win_rate": 0.09073604060913705,
+     "win_rate_margin": 0.008968975986152811,
+     "milliseconds_per_move": 0.01041321853423176
     },
     {
      "name": "random",
      "bot": "random",
-     "rating": -168.84481928134403,
-     "rating_margin": 23.363858854570537,
+     "rating": -152.87728832855464,
+     "rating_margin": 23.1518635424095,
      "games": 3976,
      "win_rate": 0.0,
      "win_rate_margin": 0.0,
-     "milliseconds_per_move": 0.0008419929958611906
+     "milliseconds_per_move": 0.0009509082513275882
     },
     {
      "name": "evolved",
      "bot": "evolved",
-     "rating": 1184.6444189360273,
-     "rating_margin": 22.61642413300069,
+     "rating": 1195.8418958926443,
+     "rating_margin": 22.28323180392681,
      "games": 4008,
-     "win_rate": 0.23265968063872255,
-     "win_rate_margin": 0.013081175972742496,
-     "milliseconds_per_move": 0.01191141415053634
+     "win_rate": 0.22766966067864272,
+     "win_rate_margin": 0.012982141630163055,
+     "milliseconds_per_move": 0.013706421852750646
     },
     {
      "name": "plan",
      "bot": "plan",
-     "rating": 1167.5370237437805,
-     "rating_margin": 23.24284035682774,
+     "rating": 1202.6524388338964,
+     "rating_margin": 24.926701572186175,
      "games": 3960,
-     "win_rate": 0.21616161616161617,
-     "win_rate_margin": 0.012820679132894799,
-     "milliseconds_per_move": 0.00604568545969946
+     "win_rate": 0.23396464646464646,
+     "win_rate_margin": 0.01318584614288567,
+     "milliseconds_per_move": 0.007583547338480293
     },
     {
      "name": "tree-8",
      "bot": "rules,E:\\SplendorAI\\runs\\strategy\\rules-8.safetensors",
-     "rating": 245.0513548120607,
-     "rating_margin": 160.9280976125118,
+     "rating": 290.2462059832262,
+     "rating_margin": 139.30920747504433,
      "games": 4164,
-     "win_rate": 0.0012007684918347744,
-     "win_rate_margin": 0.0010518878831786605,
-     "milliseconds_per_move": 0.018300186543456495
+     "win_rate": 0.001440922190201729,
+     "win_rate_margin": 0.0011521469056917407,
+     "milliseconds_per_move": 0.02090038932259901
     },
     {
      "name": "tree-256",
      "bot": "rules,E:\\SplendorAI\\runs\\strategy\\rules-256.safetensors",
-     "rating": 954.8356342249305,
-     "rating_margin": 28.57828320183978,
+     "rating": 972.5425078252322,
+     "rating_margin": 28.302712183386575,
      "games": 3972,
-     "win_rate": 0.0776686807653575,
-     "win_rate_margin": 0.008323728262613553,
-     "milliseconds_per_move": 0.023892916556524806
+     "win_rate": 0.07842396777442094,
+     "win_rate_margin": 0.008360676945279281,
+     "milliseconds_per_move": 0.02755131486181613
     },
     {
      "name": "alphazero-instinct",
      "bot": "policy,D:\\Programowanie\\Python\\SplendorAI\\models\\alphazero.safetensors",
-     "rating": 1468.5635555452266,
-     "rating_margin": 22.689637651231692,
+     "rating": 1481.4884061840621,
+     "rating_margin": 22.789593059861318,
      "games": 3956,
-     "win_rate": 0.6043983822042467,
-     "win_rate_margin": 0.01523767147646912,
-     "milliseconds_per_move": 0.03997790472221216
+     "win_rate": 0.6011122345803842,
+     "win_rate_margin": 0.01525917562491878,
+     "milliseconds_per_move": 0.05456641529955587
     },
     {
      "name": "alphazero",
      "bot": "search,D:\\Programowanie\\Python\\SplendorAI\\models\\alphazero.safetensors,400",
-     "rating": 1579.8818710851288,
-     "rating_margin": 24.531432910146123,
+     "rating": 1592.9999993516076,
+     "rating_margin": 22.237281341797825,
      "games": 4024,
-     "win_rate": 0.7748508946322068,
-     "win_rate_margin": 0.012905393985533238,
-     "milliseconds_per_move": 8.793290111513317
+     "win_rate": 0.7723658051689861,
+     "win_rate_margin": 0.012955594759849703,
+     "milliseconds_per_move": 11.854129483648567
     }
    ],
    "pairs": null
@@ -9579,300 +9579,300 @@
   "whole": {
    "greedy": {
     "2": {
-     "win_rate": 0.8099166666666666,
-     "win_rate_margin": 0.00992824838519606
+     "win_rate": 0.8231666666666667,
+     "win_rate_margin": 0.00965398013448531
     },
     "3": {
-     "win_rate": 0.5831666666699781,
-     "win_rate_margin": 0.010186204323168918
+     "win_rate": 0.6250185185207261,
+     "win_rate_margin": 0.010001984322541388
     },
     "4": {
-     "win_rate": 0.39352777777860565,
-     "win_rate_margin": 0.008740949313924405
+     "win_rate": 0.4493333333358169,
+     "win_rate_margin": 0.008900085139838655
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.28041666666666665,
-     "win_rate_margin": 0.011366399212803269
+     "win_rate": 0.302,
+     "win_rate_margin": 0.011617471853491474
     },
     "3": {
-     "win_rate": 0.25222222222222224,
-     "win_rate_margin": 0.008972485556659976
+     "win_rate": 0.2746111111111111,
+     "win_rate_margin": 0.009221027533832561
     },
     "4": {
-     "win_rate": 0.19608333333333333,
-     "win_rate_margin": 0.007103809475608192
+     "win_rate": 0.225875,
+     "win_rate_margin": 0.007481782479101041
     }
    }
   },
   "winning": {
    "greedy": {
     "2": {
-     "win_rate": 0.7561666666666667,
-     "win_rate_margin": 0.010865150552381957
+     "win_rate": 0.7578333333333334,
+     "win_rate_margin": 0.010839880138397049
     },
     "3": {
-     "win_rate": 0.5160185185207261,
-     "win_rate_margin": 0.01032480439727877
+     "win_rate": 0.5248518518540595,
+     "win_rate_margin": 0.010317339084069016
     },
     "4": {
-     "win_rate": 0.3378888888905446,
-     "win_rate_margin": 0.00846287335254651
+     "win_rate": 0.34976388889054455,
+     "win_rate_margin": 0.008532739265642785
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.21441666666666667,
-     "win_rate_margin": 0.010384984358749967
+     "win_rate": 0.21516666666666667,
+     "win_rate_margin": 0.01039816398287769
     },
     "3": {
-     "win_rate": 0.20072222222222222,
-     "win_rate_margin": 0.008275255548493166
+     "win_rate": 0.20383333333333334,
+     "win_rate_margin": 0.008322894994613235
     },
     "4": {
-     "win_rate": 0.16020833333333334,
-     "win_rate_margin": 0.006562869671686792
+     "win_rate": 0.1632777777786056,
+     "win_rate_margin": 0.006613321568818989
     }
    }
   },
   "blocking": {
    "greedy": {
     "2": {
-     "win_rate": 0.7710833333333333,
-     "win_rate_margin": 0.010630894564550651
+     "win_rate": 0.7751666666666667,
+     "win_rate_margin": 0.010563512252262677
     },
     "3": {
-     "win_rate": 0.5641666666666667,
-     "win_rate_margin": 0.010244688301508334
+     "win_rate": 0.5717777777777778,
+     "win_rate_margin": 0.010223110458886539
     },
     "4": {
-     "win_rate": 0.37588888889054456,
-     "win_rate_margin": 0.008666148959948492
+     "win_rate": 0.3896250000024835,
+     "win_rate_margin": 0.008725437752997011
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.24825,
-     "win_rate_margin": 0.010931047792869629
+     "win_rate": 0.2535,
+     "win_rate_margin": 0.011007389490701234
     },
     "3": {
-     "win_rate": 0.25433333333333336,
-     "win_rate_margin": 0.008997230005553905
+     "win_rate": 0.259,
+     "win_rate_margin": 0.009050942433433842
     },
     "4": {
-     "win_rate": 0.19429166666666667,
-     "win_rate_margin": 0.007079155677040061
+     "win_rate": 0.20408333333333334,
+     "win_rate_margin": 0.007211124892920403
     }
    }
   },
   "waiting": {
    "greedy": {
     "2": {
-     "win_rate": 0.7285833333333334,
-     "win_rate_margin": 0.011252222689976181
+     "win_rate": 0.7386666666666667,
+     "win_rate_margin": 0.011117371050814194
     },
     "3": {
-     "win_rate": 0.5187037037048075,
-     "win_rate_margin": 0.010322876960692713
+     "win_rate": 0.5621296296318372,
+     "win_rate_margin": 0.010250046476221722
     },
     "4": {
-     "win_rate": 0.37545833333333334,
-     "win_rate_margin": 0.008664171321841054
+     "win_rate": 0.42818055555721124,
+     "win_rate_margin": 0.00885336518865175
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.18833333333333332,
-     "win_rate_margin": 0.009893111370675688
+     "win_rate": 0.20466666666666666,
+     "win_rate_margin": 0.01020889170028501
     },
     "3": {
-     "win_rate": 0.21977777777777777,
-     "win_rate_margin": 0.00855531221921068
+     "win_rate": 0.24005555555555555,
+     "win_rate_margin": 0.008824327533074343
     },
     "4": {
-     "win_rate": 0.18008333333333335,
-     "win_rate_margin": 0.006875227382031057
+     "win_rate": 0.207625,
+     "win_rate_margin": 0.007257226094125083
     }
    }
   },
   "reserving": {
    "greedy": {
     "2": {
-     "win_rate": 0.80775,
-     "win_rate_margin": 0.009971307369146736
+     "win_rate": 0.8213333333333334,
+     "win_rate_margin": 0.009693083145174152
     },
     "3": {
-     "win_rate": 0.5768518518540594,
-     "win_rate_margin": 0.010207354182572577
+     "win_rate": 0.619407407409615,
+     "win_rate_margin": 0.01003120670622783
     },
     "4": {
-     "win_rate": 0.3903472222238779,
-     "win_rate_margin": 0.008728352423763826
+     "win_rate": 0.4478333333358169,
+     "win_rate_margin": 0.008897310544749609
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.26275,
-     "win_rate_margin": 0.011136768680815813
+     "win_rate": 0.28625,
+     "win_rate_margin": 0.01143737220329332
     },
     "3": {
-     "win_rate": 0.24127777777777779,
-     "win_rate_margin": 0.008839646156416258
+     "win_rate": 0.26594444444444443,
+     "win_rate_margin": 0.009128401691322223
     },
     "4": {
-     "win_rate": 0.18775,
-     "win_rate_margin": 0.006987153449366916
+     "win_rate": 0.21804166666666666,
+     "win_rate_margin": 0.0073880019430749766
     }
    }
   },
   "collecting": {
    "greedy": {
     "2": {
-     "win_rate": 0.6188333333333333,
-     "win_rate_margin": 0.012289232272980247
+     "win_rate": 0.6356666666666667,
+     "win_rate_margin": 0.012177120928351812
     },
     "3": {
-     "win_rate": 0.35183333333333333,
-     "win_rate_margin": 0.00986612593087837
+     "win_rate": 0.38416666666666666,
+     "win_rate_margin": 0.0100490788165746
     },
     "4": {
-     "win_rate": 0.17120833333333332,
-     "win_rate_margin": 0.006739855506594227
+     "win_rate": 0.203625,
+     "win_rate_margin": 0.00720509656987677
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.14641666666666667,
-     "win_rate_margin": 0.008945377385886294
+     "win_rate": 0.15941666666666668,
+     "win_rate_margin": 0.009262702072669564
     },
     "3": {
-     "win_rate": 0.1358888888888889,
-     "win_rate_margin": 0.007079646697221267
+     "win_rate": 0.14794444444444443,
+     "win_rate_margin": 0.007335303769357593
     },
     "4": {
-     "win_rate": 0.08556944444527229,
-     "win_rate_margin": 0.0050049549103378475
+     "win_rate": 0.10036111111193895,
+     "win_rate_margin": 0.005376285075904448
     }
    }
   },
   "hurrying": {
    "greedy": {
     "2": {
-     "win_rate": 0.6663333333333333,
-     "win_rate_margin": 0.011931158832296278
+     "win_rate": 0.68425,
+     "win_rate_margin": 0.011761413769186083
     },
     "3": {
-     "win_rate": 0.4642222222222222,
-     "win_rate_margin": 0.010303626989729598
+     "win_rate": 0.5014444444444445,
+     "win_rate_margin": 0.01033006391724808
     },
     "4": {
-     "win_rate": 0.2823333333333333,
-     "win_rate_margin": 0.008053931168943155
+     "win_rate": 0.3265694444452723,
+     "win_rate_margin": 0.008390727768216123
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.18175,
-     "win_rate_margin": 0.00975799661047287
+     "win_rate": 0.19658333333333333,
+     "win_rate_margin": 0.010055975625265105
     },
     "3": {
-     "win_rate": 0.1756111111111111,
-     "win_rate_margin": 0.0078609833581732
+     "win_rate": 0.19166666666666668,
+     "win_rate_margin": 0.008132112081961256
     },
     "4": {
-     "win_rate": 0.112625,
-     "win_rate_margin": 0.005656352218045065
+     "win_rate": 0.1337777777786056,
+     "win_rate_margin": 0.006090768564167556
     }
    }
   },
   "colors": {
    "greedy": {
     "2": {
-     "win_rate": 0.7225,
-     "win_rate_margin": 0.011330024933776625
+     "win_rate": 0.74,
+     "win_rate_margin": 0.011098977730704151
     },
     "3": {
-     "win_rate": 0.5840925925936964,
-     "win_rate_margin": 0.010182958963339664
+     "win_rate": 0.6231481481492519,
+     "win_rate_margin": 0.010011883740536798
     },
     "4": {
-     "win_rate": 0.40477777777860563,
-     "win_rate_margin": 0.008782402715103438
+     "win_rate": 0.4583194444452723,
+     "win_rate_margin": 0.008914997235550491
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.21508333333333332,
-     "win_rate_margin": 0.010396702115913346
+     "win_rate": 0.23166666666666666,
+     "win_rate_margin": 0.010675471331428328
     },
     "3": {
-     "win_rate": 0.252,
-     "win_rate_margin": 0.008969864569769155
+     "win_rate": 0.26905555555555555,
+     "win_rate_margin": 0.009162162357640473
     },
     "4": {
-     "win_rate": 0.20466666666666666,
-     "win_rate_margin": 0.0072187765496705926
+     "win_rate": 0.23258333333333334,
+     "win_rate_margin": 0.0075591046353363145
     }
    }
   },
   "nobles": {
    "greedy": {
     "2": {
-     "win_rate": 0.5424166666666667,
-     "win_rate_margin": 0.012606138019866589
+     "win_rate": 0.57775,
+     "win_rate_margin": 0.01249784840082484
     },
     "3": {
-     "win_rate": 0.38005555555555554,
-     "win_rate_margin": 0.010028471521271287
+     "win_rate": 0.4147222222222222,
+     "win_rate_margin": 0.010178750931291225
     },
     "4": {
-     "win_rate": 0.2685416666666667,
-     "win_rate_margin": 0.007929870304725577
+     "win_rate": 0.313875,
+     "win_rate_margin": 0.008303198740922078
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.14908333333333335,
-     "win_rate_margin": 0.009012359525694166
+     "win_rate": 0.16925,
+     "win_rate_margin": 0.00948811543546276
     },
     "3": {
-     "win_rate": 0.11033333333333334,
-     "win_rate_margin": 0.0064729439391598455
+     "win_rate": 0.1313888888888889,
+     "win_rate_margin": 0.006979540422766497
     },
     "4": {
-     "win_rate": 0.09504166666666666,
-     "win_rate_margin": 0.00524731048038386
+     "win_rate": 0.11175,
+     "win_rate_margin": 0.005637114059960114
     }
    }
   },
   "repeating": {
    "greedy": {
     "2": {
-     "win_rate": 0.7315833333333334,
-     "win_rate_margin": 0.011212877745319505
+     "win_rate": 0.7503333333333333,
+     "win_rate_margin": 0.01095185910008653
     },
     "3": {
-     "win_rate": 0.5347777777777778,
-     "win_rate_margin": 0.010305088325210892
+     "win_rate": 0.5746111111111111,
+     "win_rate_margin": 0.010214447895835352
     },
     "4": {
-     "win_rate": 0.38829166666666665,
-     "win_rate_margin": 0.008720003953222324
+     "win_rate": 0.4399305555572112,
+     "win_rate_margin": 0.008881339088885547
     }
    },
    "evolved": {
     "2": {
-     "win_rate": 0.19916666666666666,
-     "win_rate_margin": 0.010105547422267816
+     "win_rate": 0.22,
+     "win_rate_margin": 0.010481877694382816
     },
     "3": {
-     "win_rate": 0.2262222222222222,
-     "win_rate_margin": 0.008643916744691796
+     "win_rate": 0.24772222222222223,
+     "win_rate_margin": 0.008918799826958824
     },
     "4": {
-     "win_rate": 0.18758333333333332,
-     "win_rate_margin": 0.00698476799099032
+     "win_rate": 0.21529166666666666,
+     "win_rate_margin": 0.007354161969010146
     }
    }
   }

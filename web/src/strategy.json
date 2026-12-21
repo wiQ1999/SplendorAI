@@ -144,142 +144,142 @@
  "plan": {
   "whole": {
    "2": {
-    "win_rate": 0.8099,
-    "win_rate_margin": 0.0099
+    "win_rate": 0.8232,
+    "win_rate_margin": 0.0097
    },
    "3": {
-    "win_rate": 0.5832,
-    "win_rate_margin": 0.0102
+    "win_rate": 0.625,
+    "win_rate_margin": 0.01
    },
    "4": {
-    "win_rate": 0.3935,
-    "win_rate_margin": 0.0087
+    "win_rate": 0.4493,
+    "win_rate_margin": 0.0089
    }
   },
   "winning": {
    "2": {
-    "win_rate": 0.7562,
-    "win_rate_margin": 0.0109
+    "win_rate": 0.7578,
+    "win_rate_margin": 0.0108
    },
    "3": {
-    "win_rate": 0.516,
+    "win_rate": 0.5249,
     "win_rate_margin": 0.0103
    },
    "4": {
-    "win_rate": 0.3379,
+    "win_rate": 0.3498,
     "win_rate_margin": 0.0085
    }
   },
   "blocking": {
    "2": {
-    "win_rate": 0.7711,
+    "win_rate": 0.7752,
     "win_rate_margin": 0.0106
    },
    "3": {
-    "win_rate": 0.5642,
+    "win_rate": 0.5718,
     "win_rate_margin": 0.0102
    },
    "4": {
-    "win_rate": 0.3759,
+    "win_rate": 0.3896,
     "win_rate_margin": 0.0087
    }
   },
   "waiting": {
    "2": {
-    "win_rate": 0.7286,
-    "win_rate_margin": 0.0113
+    "win_rate": 0.7387,
+    "win_rate_margin": 0.0111
    },
    "3": {
-    "win_rate": 0.5187,
+    "win_rate": 0.5621,
     "win_rate_margin": 0.0103
    },
    "4": {
-    "win_rate": 0.3755,
-    "win_rate_margin": 0.0087
+    "win_rate": 0.4282,
+    "win_rate_margin": 0.0089
    }
   },
   "reserving": {
    "2": {
-    "win_rate": 0.8077,
-    "win_rate_margin": 0.01
+    "win_rate": 0.8213,
+    "win_rate_margin": 0.0097
    },
    "3": {
-    "win_rate": 0.5769,
-    "win_rate_margin": 0.0102
+    "win_rate": 0.6194,
+    "win_rate_margin": 0.01
    },
    "4": {
-    "win_rate": 0.3903,
-    "win_rate_margin": 0.0087
+    "win_rate": 0.4478,
+    "win_rate_margin": 0.0089
    }
   },
   "collecting": {
    "2": {
-    "win_rate": 0.6188,
-    "win_rate_margin": 0.0123
+    "win_rate": 0.6357,
+    "win_rate_margin": 0.0122
    },
    "3": {
-    "win_rate": 0.3518,
-    "win_rate_margin": 0.0099
+    "win_rate": 0.3842,
+    "win_rate_margin": 0.01
    },
    "4": {
-    "win_rate": 0.1712,
-    "win_rate_margin": 0.0067
+    "win_rate": 0.2036,
+    "win_rate_margin": 0.0072
    }
   },
   "hurrying": {
    "2": {
-    "win_rate": 0.6663,
-    "win_rate_margin": 0.0119
+    "win_rate": 0.6843,
+    "win_rate_margin": 0.0118
    },
    "3": {
-    "win_rate": 0.4642,
+    "win_rate": 0.5014,
     "win_rate_margin": 0.0103
    },
    "4": {
-    "win_rate": 0.2823,
-    "win_rate_margin": 0.0081
+    "win_rate": 0.3266,
+    "win_rate_margin": 0.0084
    }
   },
   "colors": {
    "2": {
-    "win_rate": 0.7225,
-    "win_rate_margin": 0.0113
+    "win_rate": 0.74,
+    "win_rate_margin": 0.0111
    },
    "3": {
-    "win_rate": 0.5841,
-    "win_rate_margin": 0.0102
+    "win_rate": 0.6231,
+    "win_rate_margin": 0.01
    },
    "4": {
-    "win_rate": 0.4048,
-    "win_rate_margin": 0.0088
+    "win_rate": 0.4583,
+    "win_rate_margin": 0.0089
    }
   },
   "nobles": {
    "2": {
-    "win_rate": 0.5424,
-    "win_rate_margin": 0.0126
+    "win_rate": 0.5777,
+    "win_rate_margin": 0.0125
    },
    "3": {
-    "win_rate": 0.3801,
-    "win_rate_margin": 0.01
+    "win_rate": 0.4147,
+    "win_rate_margin": 0.0102
    },
    "4": {
-    "win_rate": 0.2685,
-    "win_rate_margin": 0.0079
+    "win_rate": 0.3139,
+    "win_rate_margin": 0.0083
    }
   },
   "repeating": {
    "2": {
-    "win_rate": 0.7316,
-    "win_rate_margin": 0.0112
+    "win_rate": 0.7503,
+    "win_rate_margin": 0.011
    },
    "3": {
-    "win_rate": 0.5348,
-    "win_rate_margin": 0.0103
+    "win_rate": 0.5746,
+    "win_rate_margin": 0.0102
    },
    "4": {
-    "win_rate": 0.3883,
-    "win_rate_margin": 0.0087
+    "win_rate": 0.4399,
+    "win_rate_margin": 0.0089
    }
   }
  },
