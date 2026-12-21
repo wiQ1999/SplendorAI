@@ -1,6 +1,7 @@
 # How AlphaZero plays
 
 ID: 20261220-strategy-of-alphazero · Status: przyjęte
+Zastąpione przez: 20261221-plan-and-starts (sections *What the habits are worth* and *Scoring sheet*)
 
 AlphaZero wins mostly by patience: it reserves cards early, builds on cheap ones and passes up purchases that do not fit its plan. Without any one of these habits it wins at most 13% of games against itself for two players. Rules simple enough for a person lose most of its strength: a list of points for scoring moves plays slightly better than the Greedy bot, and a small decision tree much worse.
 

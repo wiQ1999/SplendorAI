@@ -76,7 +76,7 @@ Ratings depend on who takes part. Compare them only within one tournament.
 
 ## Strategies
 
-What the strongest bot does and what it is worth, described in [the guide](strategy-guide.md) and [the report](results/20261220-strategy-of-alphazero.md).
+What the strongest bot does and what it is worth, and a plan simple enough for people. Described in [the guide](strategy-guide.md) and in the reports on [the plan and the start](results/20261221-plan-and-starts.md) and on [how AlphaZero plays](results/20261220-strategy-of-alphazero.md).
 
 ```bash
 cd training
@@ -89,10 +89,11 @@ The second command also writes `web/src/strategy.json`, from which the app shows
 | Step | How it works |
 |---|---|
 | Statistics | `lab study` records games of the bot against itself |
-| Habits | `search,<network>,400,without=<habit>` forbids one habit; the bot then plays against the full one. Habits are listed in `habit.rs` |
+| Habits | `search,<network>,400,without=<habit>` forbids one habit, also in the later moves of the bot that the search considers. The bot then plays against the full one. Habits are listed in `habit.rs` |
+| Starts | `lab duel` records the first table and the result of each game in which the bot gives up nobles, level 2 or level 3. `starts.py` compares different starts |
 | Values | `lab worth` gives a player a card or a token for free and asks the network how the chance to win changes |
 | Decision trees | Learned from all moves the search considered, described by the features in `choices.rs`; played with `rules,<file>` |
-| Scoring sheet | Points for a few of these features, in `sheet.py` |
+| Plan | The `plan` bot in `plan.rs` follows rules that a person can remember. `plan,without=<step>` leaves one out |
 
 The trees learn as in [VIPER](https://arxiv.org/abs/1805.08328). Positions in which a wrong move costs more count more. In later games the tree plays in half of the seats while the bot says what it would have done, so the tree also learns to continue after its own mistakes.
 
