@@ -48,9 +48,15 @@ class Turn(TypedDict):
     chance: float | None
 
 
+class Start(TypedDict):
+    table: list[list[int]]
+    nobles: list[int]
+
+
 class Game(TypedDict):
     players: int
     seed: int
+    start: Start
     rounds: int
     finished: bool
     rewards: list[float]

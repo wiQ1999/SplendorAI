@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 
 from splendor_training import lab
-from splendor_training.strategy import publish, sheet, statistics, tree
+from splendor_training.strategy import publish, starts, statistics, tree
+from splendor_training.strategy.__main__ import PLAN_STEPS
 
 
 def study(folder: Path) -> tuple[list[statistics.Game], tree.Choices]:
@@ -87,11 +88,37 @@ def test_trees_play(tmp_path: Path) -> None:
     assert 0 <= lab.win_rate(f"rules,{path}", "random", 2, 5, seed=1) <= 1
 
 
-def test_plays_by_the_scoring_sheet(tmp_path: Path) -> None:
-    _, choices = study(tmp_path)
-    path = tmp_path / "sheet.safetensors"
-    sheet.save(path, choices.names)
-    assert lab.win_rate(f"rules,{path}", "random", 2, 20, seed=1) > 0.9
+def test_ranks_the_cards_of_the_start(tmp_path: Path) -> None:
+    games, _ = study(tmp_path)
+    cards = json.loads(lab.run("catalog"))["cards"]
+    ranked = starts.wishes(games, cards)
+    assert list(ranked) == ["2", "3", "4"]
+    for by_kind in ranked.values():
+        assert sum(wish["shown"] for wish in by_kind) == 2 * 12
+        shares = [wish["taken"] for wish in by_kind]
+        assert shares == sorted(shares, reverse=True) and shares[0] <= 1
+
+
+def test_splits_duels_by_their_start(tmp_path: Path) -> None:
+    path = tmp_path / "duels"
+    lab.run(
+        "duel", "--bot", "plan", "--opponent", "random", "--players", 2,
+        "--deals", 10, "--out", path,
+    )  # fmt: skip
+    catalog = json.loads(lab.run("catalog"))
+    duels = {"none": {"2": starts.load(path)}}
+    result = starts.styles(duels, catalog["cards"], catalog["nobles"])["none"]["2"]
+    assert result["games"] == 20
+    by_start = result["by_start"]
+    assert isinstance(by_start, dict)
+    assert by_start["seat"]["limit"] == 1
+    assert by_start["seat"]["below"]["games"] == 10
+
+
+def test_every_step_of_the_plan_can_be_left_out() -> None:
+    for step in PLAN_STEPS:
+        lab.win_rate(f"plan,without={step}", "random", 2, 1, seed=1)
+    assert lab.win_rate("plan", "random", 2, 50, seed=1) > 0.95
 
 
 def test_publishes_a_short_form() -> None:
@@ -102,8 +129,16 @@ def test_publishes_a_short_form() -> None:
 
     worth = [gain(2, "card 7"), gain(2, "token 5"), gain(8, "card 7")]
     habits = {"reserving": {"2": {"win_rate": 0.43219, "win_rate_margin": 0.02}}}
-    short = publish.short_form(habits, worth)
+    wish = starts.Wish(
+        level=3, points=4, cost=[7], shown=9, taken=0.967, reserved=1, bought=0.8
+    )
+    wishes = {"2": [wish, starts.Wish({**wish, "taken": 0.1})]}
+    plan = {"whole": {"greedy": habits["reserving"], "evolved": {}}}
+    short = publish.short_form(habits, worth, wishes, plan)
+    kind = {"level": 3, "points": 4, "cost": [7]}
+    assert short["wishes"] == {"2": [{**kind, "taken": 0.97}]}
     assert short["cards"] == {"2": {"7": 0.1235}}
     assert short["tokens"] == {"2": {"5": 0.1235}}
     rates = {"win_rate": 0.4322, "win_rate_margin": 0.02}
     assert short["habits"] == {"reserving": {"2": rates}}
+    assert short["plan"] == {"whole": {"2": rates}}

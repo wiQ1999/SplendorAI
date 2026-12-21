@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 
 from splendor_training import lab
-from splendor_training.strategy import sheet, statistics, tree
+from splendor_training.strategy import starts, statistics, tree
 
 HABITS = (
     "reserving",
@@ -23,6 +23,20 @@ HABITS = (
     "buying-level-one",
     "building-late",
     "repeating-colors",
+)
+STYLES = ("nobles", "level-two", "level-three")
+"""Habits that are a way to win. How much they are worth may depend on the start."""
+STYLE_GAMES = 4000
+PLAN_STEPS = (
+    "winning",
+    "blocking",
+    "waiting",
+    "reserving",
+    "collecting",
+    "hurrying",
+    "colors",
+    "nobles",
+    "repeating",
 )
 TREE_SIZES = (4, 8, 16, 32, 64, 256)
 PUPIL_SIZE = 32
@@ -103,13 +117,11 @@ def compare_strength(
     network: Path, folder: Path, result: Path, deals: dict[int, int]
 ) -> None:
     """Places the rules for people on one scale with the other bots."""
-    names = (folder / "choices-0.names").read_text().split(",")
-    sheet.save(folder / "sheet.safetensors", names)
     bots = {
         "greedy": "greedy",
         "random": "random",
         "evolved": "evolved",
-        "sheet": f"rules,{folder / 'sheet.safetensors'}",
+        "plan": "plan",
         **{f"tree-{n}": f"rules,{folder / f'rules-{n}.safetensors'}" for n in (8, 256)},
         "alphazero-instinct": f"policy,{network}",
         "alphazero": f"search,{network},400",
@@ -138,6 +150,56 @@ def give_up_habits(network: Path, result: Path, deals: int, iterations: int) -> 
             for count in PLAYERS
         }
         print(habit, json.dumps(report[habit]), flush=True)
+    _write(result, report)
+
+
+def forbid_style(
+    network: Path, iterations: int, style: str, count: int, path: Path
+) -> None:
+    """Records which starts suit the bot when it gives up one way to win."""
+    bot = f"search,{network},{iterations}"
+    unfinished = path.with_suffix(".part")
+    lab.run(
+        "duel", "--bot", f"{bot},without={style}", "--opponent", bot,
+        "--players", count, "--deals", STYLE_GAMES // count, "--seed", 65_000_000,
+        "--out", unfinished,
+    )  # fmt: skip
+    unfinished.rename(path)
+
+
+def study_starts(folder: Path, result: Path) -> None:
+    cards = json.loads(lab.run("catalog"))
+    games = statistics.load(folder / "games-0.jsonl")
+    styles = {
+        style: {
+            str(count): starts.load(folder / _style(style, count)) for count in PLAYERS
+        }
+        for style in STYLES
+    }
+    report = {
+        "wishes": starts.wishes(games, cards["cards"]),
+        "styles": starts.styles(styles, cards["cards"], cards["nobles"]),
+    }
+    _write(result, report)
+
+
+def _style(style: str, count: int) -> str:
+    return f"style-{style}-{count}.jsonl"
+
+
+def leave_out_steps(result: Path, deals: int) -> None:
+    """Plays the plan for people, whole and without each of its steps."""
+    bots = {"whole": "plan", **{step: f"plan,without={step}" for step in PLAN_STEPS}}
+    report = {
+        name: {
+            opponent: {
+                count: lab.win_rate_with_margin(bot, opponent, count, deals, seed=66)
+                for count in PLAYERS
+            }
+            for opponent in ("greedy", "evolved")
+        }
+        for name, bot in bots.items()
+    }
     _write(result, report)
 
 
@@ -177,6 +239,13 @@ def _steps(
     yield "statistics.json", partial(sum_up, folder, folder / "statistics.json")
     yield "worth.json", partial(_worth, network, folder / "worth.json", games)
     yield "trees.json", partial(fit_trees, folder, folder / "trees.json", deals)
+    for style in STYLES:
+        for count in PLAYERS:
+            path = folder / _style(style, count)
+            play = partial(forbid_style, network, iterations, style, count, path)
+            yield path.name, play
+    yield "starts.json", partial(study_starts, folder, folder / "starts.json")
+    yield "plan.json", partial(leave_out_steps, folder / "plan.json", 3000)
     strength = folder / "strength.json"
     yield (
         strength.name,
