@@ -11,7 +11,7 @@ import type {
 } from './api'
 import { LETTERS } from './gems'
 import type { Mistake } from './mistakes'
-import type { Feature, Habit } from './strategy'
+import type { Habit, Loss, Step } from './strategy'
 import { CORRECTION, picksOf } from './moves'
 
 /** Every visible text. To translate the app, provide another object of the type `Text`. */
@@ -285,15 +285,88 @@ const english = {
   strategy: {
     title: 'How to play well',
     intro:
-      'What the strongest bot does in games against itself. It shows how this bot wins, not that there is no better way.',
-    rulesTitle: 'Advice',
+      'A plan for every turn, what to look for at the start, and what the strongest bot does. Everything here was measured in games between bots.',
+    planTitle: 'Your plan for every turn',
+    planIntro: 'Go through the list from the top and do the first thing that is possible.',
+    plan: [
+      {
+        title: 'Win',
+        reason: 'Buy the card that brings you to 15 points. Remember the 3 points of a noble.',
+        step: 'winning',
+      },
+      {
+        title: 'Stop an opponent who is about to win',
+        reason:
+          'If an opponent can reach 15 points with a card from the table, buy or reserve that card.',
+        step: 'blocking',
+      },
+      {
+        title: 'Buy the card with the highest profit',
+        reason:
+          'The profit is the value of the card, as in the table below, minus the tokens you pay. If every profit is below zero, do not buy yet.',
+        step: 'waiting',
+      },
+      {
+        title: 'Reserve the card you want if an opponent can buy it now',
+        reason: 'Only when it has 3 or more points and there is gold in the bank.',
+        step: 'reserving',
+      },
+      {
+        title: 'Collect for the card you want',
+        reason:
+          'Want the card with the most value for each turn it takes. Take gems that it needs, then gems for the next best card, then colors that you do not have.',
+        step: 'collecting',
+      },
+    ] as PlanStep[],
+    planStrength: (wins: number, players: number) =>
+      `A bot that only follows this plan wins ${percent(wins)} of games with ${players} players in which all others are Greedy bots. An equal bot would win ${percent(1 / players)}. AlphaZero is still much stronger.`,
+    valueTitle: 'Value of a card',
+    values: [
+      ['Any card', '1'],
+      ['Each point on it', '+1'],
+      ['Each noble that still needs its color', '+2'],
+      ['Each card on the table or in your hand for which you still need its color', '+½'],
+      ['Each card of its color that you have', '−1'],
+    ],
+    valueExample:
+      'Example: a sapphire card with 1 point. Two nobles and three other cards need sapphires, and you have one sapphire card. Its value is 1 + 1 + 4 + 1½ − 1 = 6½, so buy it for up to 6 tokens.',
+    turnsTitle: 'How many turns a card takes',
+    turns:
+      'Count the gems you miss after using your cards and gold. You need at least a third of them in turns, and as many turns as you miss gems of a single color. You save one turn if you can take two at once.',
+    startTitle: 'At the start',
+    startIntro:
+      'The plan is the same for every start. This is what the strongest bot changes. The number of players matters most, the cards on the table only a little.',
+    starts: {
+      2: [
+        'Build cheaply for long. The winner buys about 7 cards of level 1, 4 of level 2 and only 1 or 2 of level 3.',
+        'Use all ways to get points. A bot that ignores nobles wins 34% of games instead of 50%, and one that skips level 2 or level 3 about 25%.',
+        'If the table shows at most one cheap card of level 2, nobles matter more: a bot that ignores them then wins only 29%.',
+      ],
+      3: [
+        'Play a mix. The winner buys about 6 cards of level 1, 3 of level 2 and 2 of level 3.',
+        'Nobles are the least important of the three ways to get points. A bot that ignores them wins 23% of games instead of 33%, one that skips level 2 wins 15%, and one that skips level 3 wins 12%.',
+        'If the table shows three or four cards of level 3 that cost 7 of one color, get one or two: winners then get about one point more from level 3.',
+      ],
+      4: [
+        'Move to expensive cards early. The winner buys only about 3 cards of level 1, 2 of level 2 and 2 or 3 of level 3. A bot that skips level 3 wins 4% of games instead of 25%.',
+        'Choose a level 3 card that costs 7 of one color, and buy cheap cards of that color for it. The bot has about two of them when it buys such a card, and few of other colors.',
+        'Nobles matter least here: the strongest bot still wins 23% of games instead of 25% when it ignores them. If you follow the simple plan, keep counting them, because it wins far less without them.',
+      ],
+    } as Record<number, string[]>,
+    wishesTitle: 'Cards to look for on the table',
+    wishesHint:
+      'How often a card from the first table was bought or reserved within six rounds when the strongest bot played against itself. It often reserves them at once. For the simple plan that did not pay off: collect for them, and reserve only when an opponent can buy them.',
+    wish: (level: number, points: number, cost: number[]) =>
+      `Level ${level}, ${points === 1 ? '1 point' : `${points} points`}, costs ${costKind(cost)}`,
+    share: (value: number) => percent(value),
+    rulesTitle: 'What the strongest bot does',
     rulesHint:
       'To see what each habit is worth, the bot had to give it up and play at least 1000 games against itself. The line marks an equal chance to win.',
     rules: [
       {
         title: 'Reserve cards that you plan to buy',
         reason:
-          'A reservation secures the card and brings gold. The bot reserves in more than a quarter of its first five turns, and later buys 60–65% of the reserved cards.',
+          'This pays off when you plan many turns ahead. A reservation secures the card and brings gold. The bot reserves in more than a quarter of its first five turns, and later buys 60–65% of the reserved cards.',
         habit: 'reserving',
       },
       {
@@ -334,7 +407,7 @@ const english = {
         habit: 'building-late',
       },
       {
-        title: 'Take two gems of one color mainly with more players',
+        title: 'Take two gems of one color mainly with 4 players',
         reason: 'With 2 players the bot hardly ever does it, with 4 about 1.5 times per game.',
         habit: 'taking-pairs',
       },
@@ -349,10 +422,10 @@ const english = {
         habit: 'repeating-colors',
       },
     ] as Advice[],
-    effect: (wins: number, equal: number, margin: number) =>
-      `A bot that cannot do this wins ${percent(wins)} of games instead of ${percent(equal)} (±${percent(margin)}).`,
-    noEffect: (wins: number, equal: number, margin: number) =>
-      `No clear effect: ${percent(wins)} of wins without it, ${percent(equal)} expected (±${percent(margin)}).`,
+    effect: ({ wins, expected, margin }: Loss) =>
+      `Without it: ${percent(wins)} of wins instead of ${percent(expected)} (±${percent(margin)}).`,
+    noEffect: ({ wins, expected, margin }: Loss) =>
+      `No clear effect: ${percent(wins)} of wins without it, ${percent(expected)} otherwise (±${percent(margin)}).`,
     cardsTitle: 'Most valuable cards',
     cardsHint:
       'How much the chance to win grows, in the opinion of the bot, when you get the card for free after two rounds.',
@@ -360,20 +433,6 @@ const english = {
     tokensHint: 'Measured in the same way. Gold is worth about two gems.',
     level: (level: number) => `Level ${level}`,
     gain: (gain: number) => `+${(100 * gain).toFixed(1)}%`,
-    sheetTitle: 'Score your moves',
-    sheetHint:
-      'Add up the points of each move you consider and choose the highest sum. It is a simple aid for when you are unsure, much weaker than the bot itself. If it disagrees with the advice above, trust the advice.',
-    sheet: {
-      wins: 'Brings you to 15 points',
-      buys: 'Buys a card',
-      points_gained: 'Every point you gain, with the noble',
-      nobles_nearer: 'Every noble that the bought card brings nearer',
-      gems_taken: 'Every gem taken, without gold',
-      points_of_card: 'Every point on the card you buy or reserve',
-      points_ready_after: 'Every point on the best card you could buy next turn',
-      distance_to_valuable: 'Every token missing for your nearest card with 3 or more points',
-    } satisfies Record<Feature, string>,
-    points: (points: number) => (points > 0 ? `+${points}` : `−${-points}`),
   },
 
   log: {
@@ -391,6 +450,17 @@ const english = {
     separator: ', ',
   },
 }
+
+/** A step of the plan, which can be left out to see how much it is worth. */
+interface PlanStep {
+  title: string
+  reason: string
+  step: Step
+}
+
+/** The cost without colors, for example "4 + 2 + 1". */
+const costKind = (cost: number[]) =>
+  cost.length === 1 ? `${cost[0]} of one color` : `${cost.join(' + ')} of different colors`
 
 /** A piece of advice, with the habit of the bot that shows how much it is worth. */
 interface Advice {

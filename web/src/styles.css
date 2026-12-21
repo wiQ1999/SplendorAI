@@ -1586,21 +1586,30 @@ button.card.empty {
   height: 5.5rem;
 }
 
-.sheet-points {
+.strategy .numbered {
+  counter-reset: step;
+}
+
+.numbered h3::before {
+  counter-increment: step;
+  content: counter(step) '. ';
+}
+
+.points-table {
   width: 100%;
   margin-top: 0.5rem;
   border-collapse: collapse;
 }
 
-.sheet-points th,
-.sheet-points td {
+.points-table th,
+.points-table td {
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--line);
   font-weight: 400;
   text-align: left;
 }
 
-.sheet-points td {
+.points-table td {
   padding-left: 1rem;
   font-weight: 700;
   text-align: right;

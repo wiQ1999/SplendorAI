@@ -2,142 +2,284 @@
  "habits": {
   "reserving": {
    "2": {
-    "win_rate": 0.104,
-    "win_rate_margin": 0.0189
+    "win_rate": 0.148,
+    "win_rate_margin": 0.022
    },
    "3": {
-    "win_rate": 0.074,
-    "win_rate_margin": 0.0132
+    "win_rate": 0.0957,
+    "win_rate_margin": 0.0149
    },
    "4": {
-    "win_rate": 0.0635,
-    "win_rate_margin": 0.0107
+    "win_rate": 0.0655,
+    "win_rate_margin": 0.0108
    }
   },
   "reserving-blind": {
    "2": {
-    "win_rate": 0.5225,
+    "win_rate": 0.52,
     "win_rate_margin": 0.031
    },
    "3": {
-    "win_rate": 0.3146,
+    "win_rate": 0.3169,
     "win_rate_margin": 0.0235
    },
    "4": {
-    "win_rate": 0.2024,
-    "win_rate_margin": 0.0176
+    "win_rate": 0.1964,
+    "win_rate_margin": 0.0174
    }
   },
   "denying": {
    "2": {
-    "win_rate": 0.3715,
-    "win_rate_margin": 0.0299
+    "win_rate": 0.41,
+    "win_rate_margin": 0.0305
    },
    "3": {
-    "win_rate": 0.28,
-    "win_rate_margin": 0.0227
+    "win_rate": 0.2747,
+    "win_rate_margin": 0.0226
    },
    "4": {
-    "win_rate": 0.2322,
-    "win_rate_margin": 0.0185
+    "win_rate": 0.209,
+    "win_rate_margin": 0.0178
    }
   },
   "taking-pairs": {
    "2": {
-    "win_rate": 0.492,
+    "win_rate": 0.498,
     "win_rate_margin": 0.031
    },
    "3": {
-    "win_rate": 0.307,
-    "win_rate_margin": 0.0233
+    "win_rate": 0.317,
+    "win_rate_margin": 0.0235
    },
    "4": {
-    "win_rate": 0.2217,
-    "win_rate_margin": 0.0182
+    "win_rate": 0.2239,
+    "win_rate_margin": 0.0183
    }
   },
   "overflowing": {
    "2": {
-    "win_rate": 0.433,
-    "win_rate_margin": 0.0307
+    "win_rate": 0.479,
+    "win_rate_margin": 0.031
    },
    "3": {
-    "win_rate": 0.2693,
-    "win_rate_margin": 0.0224
+    "win_rate": 0.2758,
+    "win_rate_margin": 0.0226
    },
    "4": {
-    "win_rate": 0.1573,
-    "win_rate_margin": 0.016
+    "win_rate": 0.1608,
+    "win_rate_margin": 0.0161
    }
   },
   "postponing-points": {
    "2": {
-    "win_rate": 0.1255,
-    "win_rate_margin": 0.0205
+    "win_rate": 0.164,
+    "win_rate_margin": 0.0229
    },
    "3": {
-    "win_rate": 0.072,
-    "win_rate_margin": 0.0131
+    "win_rate": 0.108,
+    "win_rate_margin": 0.0157
    },
    "4": {
-    "win_rate": 0.0633,
-    "win_rate_margin": 0.0107
+    "win_rate": 0.1013,
+    "win_rate_margin": 0.0132
    }
   },
   "postponing-cards": {
    "2": {
-    "win_rate": 0.021,
-    "win_rate_margin": 0.0089
+    "win_rate": 0.045,
+    "win_rate_margin": 0.0128
    },
    "3": {
-    "win_rate": 0.0333,
-    "win_rate_margin": 0.0091
+    "win_rate": 0.0387,
+    "win_rate_margin": 0.0098
    },
    "4": {
-    "win_rate": 0.0185,
-    "win_rate_margin": 0.0059
+    "win_rate": 0.0293,
+    "win_rate_margin": 0.0074
    }
   },
   "buying-level-one": {
    "2": {
-    "win_rate": 0.0205,
-    "win_rate_margin": 0.0088
+    "win_rate": 0.028,
+    "win_rate_margin": 0.0102
    },
    "3": {
-    "win_rate": 0.024,
-    "win_rate_margin": 0.0077
+    "win_rate": 0.0527,
+    "win_rate_margin": 0.0113
    },
    "4": {
-    "win_rate": 0.0885,
-    "win_rate_margin": 0.0124
+    "win_rate": 0.1182,
+    "win_rate_margin": 0.0142
    }
   },
   "building-late": {
    "2": {
-    "win_rate": 0.4145,
-    "win_rate_margin": 0.0305
+    "win_rate": 0.4305,
+    "win_rate_margin": 0.0307
    },
    "3": {
-    "win_rate": 0.2896,
-    "win_rate_margin": 0.023
+    "win_rate": 0.2953,
+    "win_rate_margin": 0.0231
+   },
+   "4": {
+    "win_rate": 0.2415,
+    "win_rate_margin": 0.0188
+   }
+  },
+  "repeating-colors": {
+   "2": {
+    "win_rate": 0.4895,
+    "win_rate_margin": 0.031
+   },
+   "3": {
+    "win_rate": 0.3187,
+    "win_rate_margin": 0.0236
    },
    "4": {
     "win_rate": 0.238,
     "win_rate_margin": 0.0187
    }
-  },
-  "repeating-colors": {
+  }
+ },
+ "plan": {
+  "whole": {
    "2": {
-    "win_rate": 0.489,
-    "win_rate_margin": 0.031
+    "win_rate": 0.8099,
+    "win_rate_margin": 0.0099
    },
    "3": {
-    "win_rate": 0.3197,
-    "win_rate_margin": 0.0236
+    "win_rate": 0.5832,
+    "win_rate_margin": 0.0102
    },
    "4": {
-    "win_rate": 0.239,
-    "win_rate_margin": 0.0187
+    "win_rate": 0.3935,
+    "win_rate_margin": 0.0087
+   }
+  },
+  "winning": {
+   "2": {
+    "win_rate": 0.7562,
+    "win_rate_margin": 0.0109
+   },
+   "3": {
+    "win_rate": 0.516,
+    "win_rate_margin": 0.0103
+   },
+   "4": {
+    "win_rate": 0.3379,
+    "win_rate_margin": 0.0085
+   }
+  },
+  "blocking": {
+   "2": {
+    "win_rate": 0.7711,
+    "win_rate_margin": 0.0106
+   },
+   "3": {
+    "win_rate": 0.5642,
+    "win_rate_margin": 0.0102
+   },
+   "4": {
+    "win_rate": 0.3759,
+    "win_rate_margin": 0.0087
+   }
+  },
+  "waiting": {
+   "2": {
+    "win_rate": 0.7286,
+    "win_rate_margin": 0.0113
+   },
+   "3": {
+    "win_rate": 0.5187,
+    "win_rate_margin": 0.0103
+   },
+   "4": {
+    "win_rate": 0.3755,
+    "win_rate_margin": 0.0087
+   }
+  },
+  "reserving": {
+   "2": {
+    "win_rate": 0.8077,
+    "win_rate_margin": 0.01
+   },
+   "3": {
+    "win_rate": 0.5769,
+    "win_rate_margin": 0.0102
+   },
+   "4": {
+    "win_rate": 0.3903,
+    "win_rate_margin": 0.0087
+   }
+  },
+  "collecting": {
+   "2": {
+    "win_rate": 0.6188,
+    "win_rate_margin": 0.0123
+   },
+   "3": {
+    "win_rate": 0.3518,
+    "win_rate_margin": 0.0099
+   },
+   "4": {
+    "win_rate": 0.1712,
+    "win_rate_margin": 0.0067
+   }
+  },
+  "hurrying": {
+   "2": {
+    "win_rate": 0.6663,
+    "win_rate_margin": 0.0119
+   },
+   "3": {
+    "win_rate": 0.4642,
+    "win_rate_margin": 0.0103
+   },
+   "4": {
+    "win_rate": 0.2823,
+    "win_rate_margin": 0.0081
+   }
+  },
+  "colors": {
+   "2": {
+    "win_rate": 0.7225,
+    "win_rate_margin": 0.0113
+   },
+   "3": {
+    "win_rate": 0.5841,
+    "win_rate_margin": 0.0102
+   },
+   "4": {
+    "win_rate": 0.4048,
+    "win_rate_margin": 0.0088
+   }
+  },
+  "nobles": {
+   "2": {
+    "win_rate": 0.5424,
+    "win_rate_margin": 0.0126
+   },
+   "3": {
+    "win_rate": 0.3801,
+    "win_rate_margin": 0.01
+   },
+   "4": {
+    "win_rate": 0.2685,
+    "win_rate_margin": 0.0079
+   }
+  },
+  "repeating": {
+   "2": {
+    "win_rate": 0.7316,
+    "win_rate_margin": 0.0112
+   },
+   "3": {
+    "win_rate": 0.5348,
+    "win_rate_margin": 0.0103
+   },
+   "4": {
+    "win_rate": 0.3883,
+    "win_rate_margin": 0.0087
    }
   }
  },
@@ -445,14 +587,242 @@
    "5": 0.0569
   }
  },
- "sheet": {
-  "wins": 20,
-  "buys": 6,
-  "points_gained": 2,
-  "nobles_nearer": 2,
-  "gems_taken": 2,
-  "points_of_card": 1,
-  "points_ready_after": 1,
-  "distance_to_valuable": -1
+ "wishes": {
+  "2": [
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     2,
+     1
+    ],
+    "taken": 0.97
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     3
+    ],
+    "taken": 0.87
+   },
+   {
+    "level": 1,
+    "points": 1,
+    "cost": [
+     4
+    ],
+    "taken": 0.79
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "taken": 0.79
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     2,
+     2
+    ],
+    "taken": 0.67
+   },
+   {
+    "level": 2,
+    "points": 2,
+    "cost": [
+     4,
+     2,
+     1
+    ],
+    "taken": 0.62
+   },
+   {
+    "level": 2,
+    "points": 2,
+    "cost": [
+     5
+    ],
+    "taken": 0.52
+   }
+  ],
+  "3": [
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     2,
+     1
+    ],
+    "taken": 1.0
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "taken": 0.94
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     3
+    ],
+    "taken": 0.93
+   },
+   {
+    "level": 2,
+    "points": 2,
+    "cost": [
+     5
+    ],
+    "taken": 0.85
+   },
+   {
+    "level": 1,
+    "points": 1,
+    "cost": [
+     4
+    ],
+    "taken": 0.81
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     2,
+     2
+    ],
+    "taken": 0.75
+   },
+   {
+    "level": 2,
+    "points": 3,
+    "cost": [
+     6
+    ],
+    "taken": 0.73
+   },
+   {
+    "level": 3,
+    "points": 4,
+    "cost": [
+     7
+    ],
+    "taken": 0.6
+   },
+   {
+    "level": 2,
+    "points": 2,
+    "cost": [
+     4,
+     2,
+     1
+    ],
+    "taken": 0.53
+   }
+  ],
+  "4": [
+   {
+    "level": 2,
+    "points": 3,
+    "cost": [
+     6
+    ],
+    "taken": 0.98
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     2,
+     1
+    ],
+    "taken": 0.97
+   },
+   {
+    "level": 3,
+    "points": 4,
+    "cost": [
+     7
+    ],
+    "taken": 0.97
+   },
+   {
+    "level": 3,
+    "points": 5,
+    "cost": [
+     7,
+     3
+    ],
+    "taken": 0.97
+   },
+   {
+    "level": 2,
+    "points": 2,
+    "cost": [
+     5
+    ],
+    "taken": 0.94
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     3
+    ],
+    "taken": 0.91
+   },
+   {
+    "level": 1,
+    "points": 1,
+    "cost": [
+     4
+    ],
+    "taken": 0.78
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "taken": 0.76
+   },
+   {
+    "level": 1,
+    "points": 0,
+    "cost": [
+     2,
+     2
+    ],
+    "taken": 0.75
+   },
+   {
+    "level": 2,
+    "points": 2,
+    "cost": [
+     4,
+     2,
+     1
+    ],
+    "taken": 0.62
+   }
+  ]
  }
 }

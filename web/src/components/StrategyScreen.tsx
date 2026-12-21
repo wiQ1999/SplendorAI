@@ -3,12 +3,14 @@ import type { Catalog } from '../api'
 import { GEMS } from '../gems'
 import {
   gains,
-  type Habit,
   isProven,
+  type Loss,
+  lossWithoutHabit,
+  lossWithoutStep,
   PLAYER_COUNTS,
   type PlayerCount,
-  sheet,
-  winsWithout,
+  planWins,
+  wishes,
 } from '../strategy'
 import { describeCard, text } from '../text'
 import { CardFace } from './CardView'
@@ -41,6 +43,8 @@ export function StrategyScreen({ catalog, onBack }: { catalog: Catalog; onBack: 
           ))}
         </div>
       </fieldset>
+      <Plan players={players} />
+      <Start players={players} />
       <section>
         <h2>{text.strategy.rulesTitle}</h2>
         <p className="hint">{text.strategy.rulesHint}</p>
@@ -49,24 +53,10 @@ export function StrategyScreen({ catalog, onBack }: { catalog: Catalog; onBack: 
             <li key={title}>
               <h3>{title}</h3>
               <p>{reason}</p>
-              {habit && <Effect habit={habit} players={players} />}
+              {habit && <Effect loss={lossWithoutHabit(habit, players)} />}
             </li>
           ))}
         </ol>
-      </section>
-      <section>
-        <h2>{text.strategy.sheetTitle}</h2>
-        <p className="hint">{text.strategy.sheetHint}</p>
-        <table className="sheet-points">
-          <tbody>
-            {sheet.map(([feature, points]) => (
-              <tr key={feature}>
-                <th scope="row">{text.strategy.sheet[feature]}</th>
-                <td>{text.strategy.points(points)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </section>
       <section>
         <h2>{text.strategy.cardsTitle}</h2>
@@ -94,19 +84,73 @@ export function StrategyScreen({ catalog, onBack }: { catalog: Catalog; onBack: 
   )
 }
 
-/** Wins of the bot without the habit, next to a line that marks an equal chance. */
-function Effect({ habit, players }: { habit: Habit; players: PlayerCount }) {
-  const { wins, margin, equal } = winsWithout(habit, players)
+function Plan({ players }: { players: PlayerCount }) {
+  return (
+    <section>
+      <h2>{text.strategy.planTitle}</h2>
+      <p>{text.strategy.planIntro}</p>
+      <ol className="advice numbered">
+        {text.strategy.plan.map(({ title, reason, step }) => (
+          <li key={title}>
+            <h3>{title}</h3>
+            <p>{reason}</p>
+            <Effect loss={lossWithoutStep(step, players)} />
+          </li>
+        ))}
+      </ol>
+      <p className="hint">{text.strategy.planStrength(planWins(players), players)}</p>
+      <h3>{text.strategy.valueTitle}</h3>
+      <table className="points-table">
+        <tbody>
+          {text.strategy.values.map(([what, points]) => (
+            <tr key={what}>
+              <th scope="row">{what}</th>
+              <td>{points}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">{text.strategy.valueExample}</p>
+      <h3>{text.strategy.turnsTitle}</h3>
+      <p>{text.strategy.turns}</p>
+    </section>
+  )
+}
+
+function Start({ players }: { players: PlayerCount }) {
+  return (
+    <section>
+      <h2>{text.strategy.startTitle}</h2>
+      <p>{text.strategy.startIntro}</p>
+      <ul>
+        {text.strategy.starts[players].map((advice) => (
+          <li key={advice}>{advice}</li>
+        ))}
+      </ul>
+      <h3>{text.strategy.wishesTitle}</h3>
+      <p className="hint">{text.strategy.wishesHint}</p>
+      <table className="points-table">
+        <tbody>
+          {wishes(players).map(({ level, points, cost, taken }) => (
+            <tr key={`${level} ${points} ${cost}`}>
+              <th scope="row">{text.strategy.wish(level, points, cost)}</th>
+              <td>{text.strategy.share(taken)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+/** Wins after giving something up, next to a line that marks the wins otherwise. */
+function Effect({ loss }: { loss: Loss }) {
   return (
     <div className="effect">
-      <span className="track" style={share(equal)}>
-        <span className="bar" style={share(wins)} />
+      <span className="track" style={share(loss.expected)}>
+        <span className="bar" style={share(loss.wins)} />
       </span>
-      <span>
-        {isProven(habit, players)
-          ? text.strategy.effect(wins, equal, margin)
-          : text.strategy.noEffect(wins, equal, margin)}
-      </span>
+      <span>{isProven(loss) ? text.strategy.effect(loss) : text.strategy.noEffect(loss)}</span>
     </div>
   )
 }
