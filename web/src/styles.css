@@ -1557,7 +1557,7 @@ button.card.empty {
   background: var(--ink);
 }
 
-.bar {
+.track .bar {
   position: absolute;
   inset: 0 auto 0 0;
   width: calc(var(--share) * 100%);
