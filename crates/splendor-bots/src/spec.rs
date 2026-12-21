@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use crate::evaluator::{Evaluator, HeuristicEvaluator};
 use crate::{
-    Bot, Budget, Greedy, Mcts, ModelError, Network, PolicyBot, Random, RuleBot, SearchBot,
-    SearchSettings, TreeBot, Trees, Weights,
+    Bot, Budget, Greedy, Mcts, ModelError, Network, Planner, PolicyBot, Random, RuleBot, SearchBot,
+    SearchSettings, Step, TreeBot, Trees, Weights,
 };
 
 /// A bot described by text, with its model already loaded:
 ///
 /// - `random`, `greedy`, `evolved`,
+/// - `plan`, or `plan,without=<step>`, a plan for people,
 /// - `mcts,<iterations>`,
 /// - `trees,<file>`,
 /// - `policy,<file>`,
@@ -23,6 +24,7 @@ pub enum BotSpec {
     Random,
     Greedy,
     Evolved,
+    Plan(Option<Step>),
     Mcts(u32),
     Trees(Arc<Trees>),
     Rules(Arc<Trees>),
@@ -43,6 +45,13 @@ impl FromStr for BotSpec {
             ["random"] => Ok(BotSpec::Random),
             ["greedy"] => Ok(BotSpec::Greedy),
             ["evolved"] => Ok(BotSpec::Evolved),
+            ["plan"] => Ok(BotSpec::Plan(None)),
+            ["plan", option] => {
+                let step = option.strip_prefix("without=");
+                Ok(BotSpec::Plan(Some(
+                    step.ok_or(ModelError::UnknownBot)?.parse()?,
+                )))
+            }
             ["mcts", iterations] => Ok(BotSpec::Mcts(number(iterations)?)),
             ["trees", file] => Ok(BotSpec::Trees(Trees::load(Path::new(file))?)),
             ["rules", file] => Ok(BotSpec::Rules(Trees::load(Path::new(file))?)),
@@ -83,6 +92,7 @@ impl BotSpec {
             BotSpec::Random => Box::new(Random::new(seed)),
             BotSpec::Greedy => Box::new(Greedy::new(Weights::default(), seed)),
             BotSpec::Evolved => Box::new(Greedy::evolved(seed)),
+            BotSpec::Plan(left_out) => Box::new(Planner::new(*left_out, seed)),
             BotSpec::Mcts(iterations) => {
                 Box::new(Mcts::new(Budget::Iterations(*iterations), 1, seed))
             }

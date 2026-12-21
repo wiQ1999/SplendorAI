@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use rand::SeedableRng;
 use rand_pcg::Pcg64;
-use splendor_bots::{Bot, Budget, Greedy, Mcts, Random, Weights, choose};
+use splendor_bots::{Bot, Budget, Greedy, Mcts, Planner, Random, Weights, choose};
 use splendor_engine::Game;
 
 fn greedy(seed: u64) -> Box<dyn Bot> {
@@ -39,7 +39,8 @@ fn every_bot_ranks_exactly_the_legal_moves() {
     for players in 2..=4 {
         let mut rng = Pcg64::seed_from_u64(1);
         let mut game = Game::new(players, &mut rng).unwrap();
-        let mut bots = [Box::new(Random::new(0)), greedy(0), mcts(40, 0)];
+        let plan = Box::new(Planner::new(None, 0));
+        let mut bots = [Box::new(Random::new(0)), greedy(0), mcts(40, 0), plan];
         for turn in 0..60 {
             let view = game.view(game.current_player());
             let legal = game.legal_moves();
@@ -48,7 +49,7 @@ fn every_bot_ranks_exactly_the_legal_moves() {
                 assert_eq!(ranked.len(), legal.len());
                 assert!(ranked.iter().all(|r| legal.contains(&r.mv)));
             }
-            let Some(mv) = choose(bots[turn % 3].as_mut(), &game) else {
+            let Some(mv) = choose(bots[turn % 4].as_mut(), &game) else {
                 break;
             };
             game.play_and_reveal(mv, &mut rng).unwrap();
