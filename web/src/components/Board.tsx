@@ -1,4 +1,5 @@
-import type { Catalog, GameState } from '../api'
+import type { Catalog, GameState, Plan } from '../api'
+import { noteOn } from '../livePlan'
 import { isSameTarget, type Target } from '../moves'
 import { text } from '../text'
 import { CardView, NobleView } from './CardView'
@@ -9,13 +10,15 @@ interface Props {
   game: GameState
   catalog: Catalog
   target: Target | null
+  /** Shown on the cards when it is turned on. */
+  plan: Plan | null
   /** Whether the person at the screen may choose an action now. */
   active: boolean
   onTarget: (target: Target) => void
   onMove: (move: string) => void
 }
 
-export function Board({ game, catalog, target, active, onTarget, onMove }: Props) {
+export function Board({ game, catalog, target, plan, active, onTarget, onMove }: Props) {
   const isLegal = (move: string) => game.legal_moves.includes(move)
 
   return (
@@ -63,6 +66,7 @@ export function Board({ game, catalog, target, active, onTarget, onMove }: Props
                     spot={spot}
                     selected={isSameTarget(target, card)}
                     affordable={isLegal(`buy ${place}`)}
+                    note={noteOn(plan, id)}
                     onSelect={active ? () => onTarget(card) : undefined}
                   />
                 )

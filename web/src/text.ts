@@ -7,10 +7,12 @@ import type {
   Hint,
   LogEntry,
   MapPart,
+  Plan,
   SeatKind,
 } from './api'
 import { LETTERS } from './gems'
 import type { Mistake } from './mistakes'
+import { type CardNote, valueParts } from './livePlan'
 import type { Habit, Loss, Step } from './strategy'
 import { CORRECTION, picksOf } from './moves'
 
@@ -130,6 +132,42 @@ const english = {
       `Then ${missing} more ${missing === 1 ? 'card' : 'cards'} for a noble`,
     unlocks: (card: string) => `Lets you afford ${card}`,
     denies: (name: string) => `Takes a card that ${name} could buy now`,
+  },
+
+  livePlan: {
+    title: 'Live plan',
+    help: 'Show what the plan from "How to play well" says about this table',
+    steps: {
+      win: 'Win:',
+      block: 'Stop an opponent:',
+      buy: 'Best profit:',
+      reserve: 'An opponent can buy it:',
+      collect: 'Collect:',
+    } satisfies Record<NonNullable<Plan['next']>['step'], string>,
+    goal: (card: string) => `Your goal: ${card}.`,
+    waiting: 'The plan will be here on your turn.',
+    noOpinion: 'The plan says nothing about this.',
+    profit: (profit: number) => signed(profit),
+    turns: (turns: number) =>
+      turns === 0 ? 'now' : turns === 1 ? '1 turn' : `${turns} turns`,
+    explanation: (note: CardNote, points: number) => {
+      const parts = valueParts(note, points)
+      const named: [string, number][] = [
+        ['card', parts.base],
+        ['points', parts.points],
+        ['nobles', parts.nobles],
+        ['other cards', parts.cards],
+        ['owned', parts.owned],
+      ]
+      const listed = named.filter(([, value]) => value !== 0)
+      const reasons = listed.map(([name, value]) => `${name} ${halves(value)}`).join(', ')
+      return `Value ${halves(note.value)}: ${reasons}. Price ${note.price}, profit ${signed(note.profit)}.`
+    },
+    cardLabel: (card: string, { profit, turns, goal }: CardNote) => {
+      const when = turns === 0 ? 'can be bought now' : `in ${turns} ${turns === 1 ? 'turn' : 'turns'}`
+      const wanted = goal === null ? '' : goal === 1 ? ', your goal' : ', your second goal'
+      return `${card}, profit ${signed(profit)}, ${when}${wanted}`
+    },
   },
 
   nobles: 'Nobles',
@@ -287,7 +325,8 @@ const english = {
     intro:
       'A plan for every turn, what to look for at the start, and what the strongest bot does. Everything here was measured in games between bots.',
     planTitle: 'Your plan for every turn',
-    planIntro: 'Go through the list from the top and do the first thing that is possible.',
+    planIntro:
+      'Go through the list from the top and do the first thing that is possible. Turn on the live plan during a game to see it for your table.',
     plan: [
       {
         title: 'Win',
@@ -469,6 +508,16 @@ interface Advice {
   habit?: Habit
 }
 
+/** A number of halves, for example "−1½". */
+function halves(value: number): string {
+  const size = Math.abs(value)
+  const whole = Math.floor(size)
+  const digits = size === whole ? `${whole}` : `${whole || ''}½`
+  return value < 0 ? `−${digits}` : digits
+}
+
+const signed = (value: number) => (value > 0 ? `+${halves(value)}` : halves(value))
+
 const percent = (share: number) => `${Math.round(100 * share)}%`
 
 export type Text = typeof english
@@ -590,7 +639,10 @@ export function photoError(code: string): string {
   return text.scan.errors[code] ?? text.scan.otherError
 }
 
-export function describeChoice({ move, card }: Hint, catalog: Catalog): string {
+export function describeChoice(
+  { move, card }: Pick<Hint, 'move' | 'card'>,
+  catalog: Catalog,
+): string {
   const [action, target = ''] = move.split(' ')
   switch (action) {
     case 'take':

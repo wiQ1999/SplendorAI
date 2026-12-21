@@ -8,6 +8,7 @@ import {
   type Player,
 } from '../api'
 import { type Flight, flightsBetween, heldDuringFlights } from '../flights'
+import { canShowPlan, isPlanShown, rememberPlanShown } from '../livePlan'
 import { isSameTarget, NO_PICKS, picksOf, pickGem, type Target } from '../moves'
 import { positionOf } from '../position'
 import { describeMove, text } from '../text'
@@ -18,6 +19,7 @@ import { CardPicker } from './CardPicker'
 import { Flights } from './Flights'
 import { HintSheet } from './HintSheet'
 import { History } from './History'
+import { PlanLine } from './LivePlan'
 import { PlayerPanel } from './PlayerPanel'
 import { TableEditor } from './TableEditor'
 
@@ -61,6 +63,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const [transfer, setTransfer] = useState<Transfer | null>(null)
   const [hints, setHints] = useState<Hint[] | null>(null)
   const [advising, setAdvising] = useState(false)
+  const [planShown, setPlanShown] = useState(isPlanShown)
   const [correcting, setCorrecting] = useState(false)
   /** Reserved card of the current player that is being identified. */
   const [identifying, setIdentifying] = useState<number | null>(null)
@@ -125,7 +128,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   }
 
   /** Marks the suggested move on the board, or plays it when there is nothing to mark. */
-  const follow = ({ move, card }: Hint) => {
+  const follow = ({ move, card }: Pick<Hint, 'move' | 'card'>) => {
     setHints(null)
     clear()
     const [action, place = ''] = move.split(' ')
@@ -133,6 +136,11 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
     else if (action === 'buy' || action === 'reserve') {
       setTarget({ place, card, seat: place.startsWith('hand/') ? game.current_player : null })
     } else play(move)
+  }
+
+  const togglePlan = () => {
+    rememberPlanShown(!planShown)
+    setPlanShown(!planShown)
   }
 
   const toggleTarget = (next: Target) => {
@@ -167,6 +175,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   }
 
   const mayAsk = humanTurn && game.viewer === game.current_player && game.phase !== 'reveal'
+  const planOn = planShown && canShowPlan(game)
   const tools = (
     <>
       {mayAsk && (
@@ -177,6 +186,17 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
       {game.physical && (
         <button className="quiet" disabled={busy || !game.can_undo} onClick={undo}>
           {text.undo}
+        </button>
+      )}
+      {canShowPlan(game) && (
+        <button
+          className="quiet switch"
+          role="switch"
+          aria-checked={planShown}
+          title={text.livePlan.help}
+          onClick={togglePlan}
+        >
+          {text.livePlan.title}
         </button>
       )}
     </>
@@ -211,6 +231,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
                 moving={seat === transfer?.seat}
                 winner={!transfer && (game.rewards?.[seat] ?? 0) > 0}
                 legalMoves={current ? legalMoves : []}
+                plan={planOn && seat === game.viewer ? game.plan : null}
                 target={target}
                 canIdentify={(index) =>
                   current && active && (game.purchase_options[index]?.length ?? 0) > 0
@@ -227,13 +248,14 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
           game={game}
           catalog={catalog}
           target={target}
+          plan={planOn ? game.plan : null}
           active={active}
           onTarget={toggleTarget}
           onMove={play}
         />
         <Bank counts={game.bank} picks={picks} active={active} onPick={pick} />
 
-        <div className="actions" aria-live="polite">
+        <div className={planOn ? 'actions with-plan' : 'actions'} aria-live="polite">
           {offline ? (
             <>
               <p>{text.connectionLost}</p>
@@ -255,6 +277,17 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
               onCancel={clear}
               onPlayAgain={onPlayAgain}
               tools={tools}
+              plan={
+                planOn && (
+                  <PlanLine
+                    game={game}
+                    catalog={catalog}
+                    target={target}
+                    busy={busy}
+                    onFollow={follow}
+                  />
+                )
+              }
             />
           )}
         </div>

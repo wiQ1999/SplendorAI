@@ -35,6 +35,7 @@ const state = (seat: Player, ...log: Partial<LogEntry>[]): GameState => ({
   can_undo: false,
   reveal_options: [],
   purchase_options: [],
+  plan: null,
 })
 
 describe('flights', () => {

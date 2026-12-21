@@ -18,11 +18,13 @@ interface Props {
   onPlayAgain: () => void
   /** Buttons available whenever nothing is selected. */
   tools: ReactNode
+  /** The line of the live plan, when it is turned on. */
+  plan: ReactNode
 }
 
 /** Tells the current player what to do and confirms the selected move. */
 export function Actions(props: Props) {
-  const { game, catalog, picks, target, active, announcement, tools } = props
+  const { game, catalog, picks, target, active, announcement, tools, plan } = props
   const { onMove, onCancel, onPlayAgain } = props
   const current = game.players[game.current_player]
   const isLegal = (move: string) => game.legal_moves.includes(move)
@@ -49,6 +51,7 @@ export function Actions(props: Props) {
           {card ? describeCard(card, false) : text.blindChoice}
           {card && <Costs counts={card.cost} />}
         </p>
+        {plan}
         <div className="buttons">
           {actionable && !fromDeck && (
             <button
@@ -69,6 +72,7 @@ export function Actions(props: Props) {
   const prompt = (message: string) => (
     <>
       <p>{message}</p>
+      {plan}
       <div className="buttons">{tools}</div>
     </>
   )
@@ -101,6 +105,7 @@ export function Actions(props: Props) {
     return (
       <>
         <p>{text.noAction}</p>
+        {plan}
         <div className="buttons">
           {confirm(text.pass, 'pass')}
           {tools}
@@ -114,6 +119,7 @@ export function Actions(props: Props) {
     return (
       <>
         <p>{isLegal(move) ? text.confirmTake : text.pickMore}</p>
+        {plan}
         <div className="buttons">
           {confirm(text.take, move)}
           {cancel}

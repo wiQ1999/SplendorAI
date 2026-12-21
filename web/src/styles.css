@@ -245,6 +245,7 @@ button:disabled {
 
 .card {
   container-type: size;
+  position: relative;
   display: grid;
   grid-template-rows: 42% 1fr;
   overflow: hidden;
@@ -598,6 +599,149 @@ button.stat {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Live plan: a line in the actions and a note on every card. */
+
+.actions.with-plan {
+  grid-template-rows: 1.375rem 2.25rem 44px;
+}
+
+.plan-line,
+.actions p.plan-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  text-align: left;
+  color: var(--soft-ink);
+}
+
+button.plan-line {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.switch::after {
+  content: '';
+  width: 1.75rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 0.5rem 50%, var(--surface) 0.3125rem, transparent 0.375rem)
+    var(--soft-ink);
+}
+
+.switch[aria-checked='true']::after {
+  background: radial-gradient(circle at 1.25rem 50%, var(--on-accent) 0.3125rem, transparent 0.375rem)
+    var(--accent);
+}
+
+.plan-note {
+  position: absolute;
+  inset: 42% 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 0 4cqw;
+  font-size: min(15cqw, 17cqh, 0.875rem);
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.plan-note.loss {
+  color: var(--soft-ink);
+}
+
+.plan-note.goal-1 {
+  background: var(--ring);
+  color: #17211d;
+}
+
+.plan-note.goal-2 {
+  background: color-mix(in srgb, var(--ring) 30%, var(--surface));
+  color: var(--ink);
+}
+
+/* Low cards have no room below the color, so only the profit stays, inside it. */
+@container (max-height: 6rem) {
+  .plan-note {
+    inset: 0 26cqw auto;
+    justify-content: center;
+    align-items: center;
+    height: 42%;
+    padding: 0;
+    font-size: min(17cqw, 34cqh, 0.875rem);
+  }
+
+  .plan-note b {
+    padding: 0 0.25em;
+    border-radius: 4px;
+    background: var(--surface);
+    line-height: 1.25;
+  }
+
+  .plan-note[class*='goal'] {
+    background: none;
+  }
+
+  .plan-note.goal-1 b {
+    background: var(--ring);
+  }
+
+  .plan-note.goal-2 b {
+    background: color-mix(in srgb, var(--ring) 30%, var(--surface));
+  }
+
+  .plan-note span {
+    display: none;
+  }
+}
+
+/* Reserved cards are too small for numbers; a stripe marks the goals. */
+.hand .plan-note {
+  display: none;
+}
+
+.hand .plan-note[class*='goal'] {
+  display: block;
+  inset: 0 0 auto;
+  height: 4px;
+}
+
+.hand .plan-note > * {
+  display: none;
+}
+
+.hand .plan-note.goal-1 {
+  background: var(--ring);
+}
+
+.hand .plan-note.goal-2 {
+  background: color-mix(in srgb, var(--ring) 50%, var(--surface));
+}
+
+/* Lying phones leave the actions a single line for the plan. */
+@media (max-height: 30rem) {
+  .actions.with-plan {
+    grid-template-rows: 1.375rem 1.125rem 44px;
+  }
+
+  .plan-line,
+  .actions p.plan-line {
+    -webkit-line-clamp: 1;
+  }
 }
 
 .selected {
@@ -956,6 +1100,12 @@ button.stat {
 
 .buttons .quiet {
   padding: 0 1rem;
+}
+
+@media (max-width: 26rem) {
+  .buttons .quiet {
+    padding: 0 0.5rem;
+  }
 }
 
 /* Photos */
