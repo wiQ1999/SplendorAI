@@ -9,7 +9,9 @@ use splendor_bots::choices::{CHOICE_NAMES, describe_choice};
 use splendor_bots::{BotSpec, Budget, Evaluator, MoveStats, SearchSettings, choose, search};
 use splendor_engine::{CardId, Game, Move};
 
-use crate::match_play::{default_threads, is_running, new_game, rewards, run_in_order};
+use crate::match_play::{
+    Start, default_threads, is_running, new_game, rewards, run_in_order, start_of,
+};
 
 /// Records games of the strongest bot against itself, to find out how it plays.
 ///
@@ -46,6 +48,7 @@ pub struct Options {
 struct Story {
     players: usize,
     seed: u64,
+    start: Start,
     rounds: u16,
     finished: bool,
     rewards: Vec<f32>,
@@ -134,6 +137,7 @@ fn play_game(options: &Options, evaluator: &dyn Evaluator, players: usize, seed:
             pupil.map(|bot| bot.create(seed ^ (seat as u64) << 60))
         })
         .collect();
+    let start = start_of(&game);
     let mut turns = Vec::new();
     let mut decisions = Vec::new();
     while is_running(&game) {
@@ -192,6 +196,7 @@ fn play_game(options: &Options, evaluator: &dyn Evaluator, players: usize, seed:
         story: Story {
             players,
             seed,
+            start,
             rounds: game.round(),
             finished: game.is_over(),
             rewards: rewards(&game),

@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 
 use rand::SeedableRng;
 use rand_pcg::Pcg64;
+use serde::Serialize;
 use splendor_bots::{Bot, choose};
-use splendor_engine::Game;
+use splendor_engine::{CardId, Game};
 
 /// Weak bots can trade tokens forever. Longer games are split equally between the players.
 pub const MAX_ROUNDS: u16 = 200;
@@ -24,6 +25,26 @@ pub fn new_game(players: usize, seed: u64) -> (Game, Pcg64) {
     let mut rng = Pcg64::seed_from_u64(seed);
     let game = Game::new(players, &mut rng).expect("2 to 4 players are given");
     (game, rng)
+}
+
+/// Cards on the table by level, and nobles.
+#[derive(Serialize)]
+pub struct Start {
+    table: Vec<Vec<usize>>,
+    nobles: Vec<usize>,
+}
+
+pub fn start_of(game: &Game) -> Start {
+    let row = |row: &[Option<CardId>; 4]| row.iter().flatten().map(|id| id.index()).collect();
+    Start {
+        table: game.table().iter().map(row).collect(),
+        nobles: game
+            .nobles()
+            .iter()
+            .flatten()
+            .map(|id| id.index())
+            .collect(),
+    }
 }
 
 pub fn is_running(game: &Game) -> bool {
