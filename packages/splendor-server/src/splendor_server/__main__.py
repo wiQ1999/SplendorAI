@@ -1,9 +1,12 @@
 import argparse
+import logging
 import socket
+import sys
 
 import uvicorn
 
 from splendor_server.app import WEB_DIR, create_app
+from splendor_server.settings import SettingsError, load_settings
 
 
 def main() -> None:
@@ -16,12 +19,21 @@ def main() -> None:
     port: int = args.port
     lan: bool = args.lan
 
+    try:
+        settings = load_settings()
+    except SettingsError as error:
+        sys.exit(str(error))
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(message)s")
+    logging.getLogger("splendor_server").setLevel(logging.INFO)
+
     if not WEB_DIR.is_dir():
         print("The web app is not built. Run: npm --prefix web run build")
     address = _lan_address() if lan else "localhost"
     print(f"Open http://{address}:{port}", flush=True)
     host = "0.0.0.0" if lan else "127.0.0.1"
-    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+    uvicorn.run(
+        create_app(settings=settings), host=host, port=port, log_level="warning"
+    )
 
 
 def _lan_address() -> str:

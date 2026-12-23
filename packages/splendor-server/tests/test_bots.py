@@ -2,17 +2,20 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from splendor_engine import Bot, Game
+from splendor_engine import Game, Network
 from splendor_server import bots
 from splendor_server.app import create_app
 from splendor_server.schemas import Catalog, GameState
+from splendor_server.settings import Iterations
+
+FEW = Iterations(mcts=50, alphazero_quick=50, alphazero=50, alphazero_deep=50)
 
 
 @pytest.mark.parametrize("kind", bots.available_kinds())
 def test_every_listed_bot_can_play(kind: bots.BotKind) -> None:
     for players in (2, 3, 4):
         game = Game(players, seed=1)
-        bot = bots.create_bot(kind, milliseconds=20)
+        bot = bots.create_bot(kind, 1, FEW)
         for _ in range(3 * players):
             game.play(bot.rank(game)[0].move)
 
@@ -47,4 +50,4 @@ def test_outdated_model_is_rejected(tmp_path: Path) -> None:
     model = tmp_path / "model.safetensors"
     model.write_bytes(b"version https://git-lfs.github.com/spec/v1")
     with pytest.raises(ValueError, match="cannot be read"):
-        Bot.policy(model, seed=1)
+        Network(model)

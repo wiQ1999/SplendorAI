@@ -1,0 +1,18 @@
+# Copy this file to splendor.toml and change what you need. Restart the app afterwards.
+# The values below are the defaults.
+
+[queue]
+# How many moves, hints and photos are computed at once.
+# "auto" means the number of processors minus one.
+workers = "auto"
+# Seconds after which a task is dropped when the browser stops asking about it.
+abandoned_after = 15
+
+# How many times a search looks ahead. More makes a bot stronger and slower.
+# The app prints how long every task waited and how long it was computed.
+[iterations]
+mcts = 20000
+alphazero_quick = 4000
+alphazero = 16000
+alphazero_deep = 64000
+hints = 16000

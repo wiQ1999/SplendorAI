@@ -35,7 +35,7 @@ LARGEST_PHOTO = 25_000_000
 def photo_reader() -> PhotoReader | None:
     looks = [(card.tier, card.bonus, card.points) for card in CARDS]
     try:
-        return PhotoReader(MODELS / "photos", looks)
+        return PhotoReader(MODELS / "photos", looks, threads=1)
     except FileNotFoundError:
         return None
 

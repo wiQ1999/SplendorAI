@@ -1,24 +1,14 @@
 """Creates the bots that people can choose in the app."""
 
-import os
-import secrets
 from functools import cache
 from pathlib import Path
 
-from splendor_engine import Bot
+from splendor_engine import Bot, Network, Stop, Trees
 
 from splendor_server.schemas import BotKind
+from splendor_server.settings import Iterations
 
 MODELS = Path(__file__).parents[4] / "models"
-HINT_MILLISECONDS = 2000
-# How long the bots that search may think about a move.
-MOVE_MILLISECONDS: dict[BotKind, int] = {
-    "mcts": 1500,
-    "alphazero_quick": 100,
-    "alphazero": 1500,
-    "alphazero_deep": 5000,
-}
-SEARCH_THREADS = max(1, (os.cpu_count() or 2) // 2)
 # From the weakest to the strongest, see docs/results.
 ALL_KINDS: list[BotKind] = [
     "random",
@@ -35,10 +25,10 @@ ALL_KINDS: list[BotKind] = [
 ]
 
 
-def create_bot(kind: BotKind, milliseconds: int | None = None) -> Bot:
+def create_bot(
+    kind: BotKind, seed: int, iterations: Iterations, stop: Stop | None = None
+) -> Bot:
     """Raises `ValueError` if the model of the bot is missing."""
-    seed = secrets.randbits(64)
-    milliseconds = milliseconds or MOVE_MILLISECONDS.get(kind, 0)
     match kind:
         case "random":
             return Bot.random(seed)
@@ -47,15 +37,26 @@ def create_bot(kind: BotKind, milliseconds: int | None = None) -> Bot:
         case "evolved":
             return Bot.evolved(seed)
         case "mcts":
-            return Bot.mcts(milliseconds, SEARCH_THREADS, seed)
+            return Bot.mcts(iterations.mcts, seed, stop)
         case "trees":
-            return Bot.trees(_model(kind), seed)
+            return Bot.trees(_trees(MODELS / "trees.safetensors"), seed)
         case "imitation" | "ppo":
-            return Bot.policy(_model(kind), seed)
+            return Bot.policy(_network(MODELS / f"{kind}.safetensors"), seed)
         case "alphazero_instinct":
-            return Bot.policy(_model("alphazero"), seed)
-        case "alphazero_quick" | "alphazero" | "alphazero_deep":
-            return Bot.search(_model("alphazero"), milliseconds, SEARCH_THREADS, seed)
+            return Bot.policy(_alphazero(), seed)
+        case "alphazero_quick":
+            return Bot.search(_alphazero(), iterations.alphazero_quick, seed, stop)
+        case "alphazero":
+            return Bot.search(_alphazero(), iterations.alphazero, seed, stop)
+        case "alphazero_deep":
+            return Bot.search(_alphazero(), iterations.alphazero_deep, seed, stop)
+
+
+def create_adviser(seed: int, iterations: Iterations, stop: Stop) -> Bot:
+    """The strongest available bot."""
+    if "alphazero" in available_kinds():
+        return Bot.search(_alphazero(), iterations.hints, seed, stop)
+    return Bot.mcts(iterations.hints, seed, stop)
 
 
 @cache
@@ -64,19 +65,23 @@ def available_kinds() -> list[BotKind]:
     return [kind for kind in ALL_KINDS if _is_available(kind)]
 
 
-def create_adviser() -> Bot:
-    """The strongest available bot."""
-    is_trained = "alphazero" in available_kinds()
-    return create_bot("alphazero" if is_trained else "mcts", HINT_MILLISECONDS)
-
-
 def _is_available(kind: BotKind) -> bool:
     try:
-        create_bot(kind)
+        create_bot(kind, 0, Iterations())
     except ValueError:
         return False
     return True
 
 
-def _model(kind: BotKind) -> Path:
-    return MODELS / f"{kind}.safetensors"
+def _alphazero() -> Network:
+    return _network(MODELS / "alphazero.safetensors")
+
+
+@cache
+def _network(path: Path) -> Network:
+    return Network(path)
+
+
+@cache
+def _trees(path: Path) -> Trees:
+    return Trees(path)

@@ -15,27 +15,36 @@ from splendor_server.schemas import (
     CardInfo,
     Catalog,
     GameState,
-    Hints,
     MapRequest,
     MoveRequest,
     NewGame,
     NewTable,
     NobleInfo,
-    PhotoReading,
     PositionRequest,
     Request,
     RevealRequest,
     TableMap,
+    Ticket,
 )
-from splendor_server.session import GameSession, StaleVersionError, WrongTurnError
+from splendor_server.session import (
+    GameSession,
+    Services,
+    StaleVersionError,
+    WrongTurnError,
+)
+from splendor_server.settings import Settings
+from splendor_server.tasks import TaskGoneError, TaskQueue
 from splendor_server.virtual import VirtualGame
 
 MAX_GAMES = 100
 WEB_DIR = Path(__file__).parents[4] / "web" / "dist"
 
 
-def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
+def create_app(web_dir: Path = WEB_DIR, settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
     app = FastAPI(title="Splendor AI")
+    tasks = TaskQueue(settings.queue.worker_count, settings.queue.abandoned_after)
+    services = Services(tasks, settings.iterations)
     sessions: OrderedDict[str, GameSession] = OrderedDict()
 
     def find(game_id: str) -> GameSession:
@@ -59,7 +68,8 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
     def add(session: GameSession) -> GameState:
         sessions[session.id] = session
         if len(sessions) > MAX_GAMES:
-            sessions.popitem(last=False)
+            _, forgotten = sessions.popitem(last=False)
+            forgotten.cancel_tasks()
         return session.state()
 
     def respond(status: int, detail: str) -> JSONResponse:
@@ -71,11 +81,15 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
     def on_wrong_turn(_: HttpRequest, __: Exception) -> JSONResponse:
         return respond(409, "it is not this player's turn")
 
+    def on_task_gone(_: HttpRequest, __: Exception) -> JSONResponse:
+        return respond(410, "the task was cancelled")
+
     def on_invalid_move(_: HttpRequest, error: Exception) -> JSONResponse:
         return respond(422, str(error))
 
     app.add_exception_handler(StaleVersionError, on_stale_version)
     app.add_exception_handler(WrongTurnError, on_wrong_turn)
+    app.add_exception_handler(TaskGoneError, on_task_gone)
     app.add_exception_handler(ValueError, on_invalid_move)
 
     def get_catalog() -> Catalog:
@@ -91,7 +105,7 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
             reads_photos=photo_reader() is not None,
         )
 
-    async def read(request: HttpRequest) -> PhotoReading:
+    async def read(request: HttpRequest) -> Ticket:
         """Takes the file itself as the body of the request."""
         reader = photo_reader()
         if reader is None:
@@ -101,16 +115,18 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
             data += part
             if len(data) > LARGEST_PHOTO:
                 raise HTTPException(413, "photo_size")
-        return await run_in_threadpool(read_photo, reader, bytes(data))
+        photo = bytes(data)
+        ticket = tasks.submit(lambda _: read_photo(reader, photo), name="photo")
+        return await tasks.follow(ticket)
 
     def map_table(request: MapRequest) -> TableMap:
         return join_photos(request.photos, request.players)
 
     def create_game(new_game: NewGame) -> GameState:
-        return add(VirtualGame(new_game.seats))
+        return add(VirtualGame(new_game.seats, services))
 
     def create_table(new_table: NewTable) -> GameState:
-        return add(PhysicalGame(new_table))
+        return add(PhysicalGame(new_table, services))
 
     def get_game(game_id: str) -> GameState:
         return find(game_id).state()
@@ -121,11 +137,20 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
             return session.play(request.move, request.card, request.version)
         return find_virtual(game_id).play_human(request.move, request.version)
 
-    def play_bot(game_id: str, request: Request) -> GameState:
-        return find_virtual(game_id).play_bot(request.version)
+    async def play_bot(game_id: str, request: Request) -> Ticket:
+        game = find_virtual(game_id)
+        ticket = await run_in_threadpool(game.request_bot_move, request.version)
+        return await tasks.follow(ticket)
 
-    def get_hints(game_id: str, request: Request) -> Hints:
-        return find(game_id).hints(request.version)
+    async def get_hints(game_id: str, request: Request) -> Ticket:
+        ticket = await run_in_threadpool(find(game_id).request_hints, request.version)
+        return await tasks.follow(ticket)
+
+    async def follow(ticket: str) -> Ticket:
+        return await tasks.follow(ticket)
+
+    def release(ticket: str) -> None:
+        tasks.release(ticket)
 
     def reveal(game_id: str, request: RevealRequest) -> GameState:
         return find_physical(game_id).reveal(request.card, request.version)
@@ -144,6 +169,8 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
     app.post("/api/games/{game_id}/moves")(play)
     app.post("/api/games/{game_id}/bot-moves")(play_bot)
     app.post("/api/games/{game_id}/hints")(get_hints)
+    app.get("/api/tasks/{ticket}")(follow)
+    app.delete("/api/tasks/{ticket}", status_code=204)(release)
     app.post("/api/tables", status_code=201)(create_table)
     app.post("/api/games/{game_id}/reveal")(reveal)
     app.post("/api/games/{game_id}/undo")(undo)

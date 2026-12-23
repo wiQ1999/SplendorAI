@@ -1,8 +1,10 @@
 import secrets
 from abc import ABC, abstractmethod
+from hashlib import blake2b
 from threading import Lock
+from typing import NamedTuple
 
-from splendor_engine import Game, effects, plan
+from splendor_engine import Game, RankedMove, Stop, effects, plan
 
 from splendor_server.bots import create_adviser
 from splendor_server.schemas import (
@@ -19,6 +21,8 @@ from splendor_server.schemas import (
     ReservedCard,
     Seat,
 )
+from splendor_server.settings import Iterations
+from splendor_server.tasks import TaskGoneError, TaskQueue, Work
 
 HINT_COUNT = 3
 NOBODY = 4
@@ -36,32 +40,59 @@ class WrongTurnError(Exception):
     """The request does not fit the player or the phase of the game."""
 
 
+class Services(NamedTuple):
+    """What games share."""
+
+    tasks: TaskQueue
+    iterations: Iterations
+
+
 class GameSession(ABC):
     """A game with its history. Subclasses decide who may do what."""
 
-    def __init__(self, seats: list[Seat], game: Game) -> None:
+    def __init__(self, seats: list[Seat], game: Game, services: Services) -> None:
         self.id = secrets.token_urlsafe(8)
         self._seats = seats
         self._game = game
+        self._tasks, self._iterations = services
+        self._seed = secrets.randbits(64)
         self._log: list[LogEntry] = []
         self._version = 0
         self._lock = Lock()
-        self._adviser = create_adviser()
         self._hints: Hints | None = None
 
     def state(self) -> GameState:
         with self._lock:
             return self._state()
 
-    def hints(self, version: int) -> Hints:
-        """The best moves of the person at the screen, found once for each position."""
+    def request_hints(self, version: int) -> str:
+        """A ticket for the best moves of the person at the screen.
+
+        They are found once for each position. The game can go on in the meantime.
+        """
         with self._lock:
             self._check_version(version)
             if self._hints is not None and self._hints.version == version:
-                return self._hints
+                return self._tasks.answer(self._hints)
             if self._game.is_over or self._viewer() != self._game.current_player:
                 raise WrongTurnError
-            ranked = self._adviser.rank(self._game)[:HINT_COUNT]
+            position, seed = self._game.copy(), self._seed_for("hints")
+
+            def advise(stop: Stop) -> Hints:
+                adviser = create_adviser(seed, self._iterations, stop)
+                return self._keep_hints(adviser.rank(position), version, stop)
+
+            return self._submit(advise, "hints")
+
+    def cancel_tasks(self) -> None:
+        """Must be called when the position changes, or the game is forgotten."""
+        self._tasks.cancel_group(self.id)
+
+    def _keep_hints(self, ranked: list[RankedMove], version: int, stop: Stop) -> Hints:
+        with self._lock:
+            if stop.is_requested:
+                raise TaskGoneError
+            self._check_version(version)
             hints = [
                 Hint(
                     move=entry.move,
@@ -78,10 +109,20 @@ class GameSession(ABC):
                         for effect in effects(self._game, entry.move)
                     ],
                 )
-                for entry in ranked
+                for entry in ranked[:HINT_COUNT]
             ]
             self._hints = Hints(version=version, hints=hints)
             return self._hints
+
+    def _submit(self, work: Work, name: str) -> str:
+        """Every position needs at most one task."""
+        key = (self.id, self._version)
+        return self._tasks.submit(work, name=name, group=self.id, key=key)
+
+    def _seed_for(self, purpose: str) -> int:
+        """A search repeated in the same position gives the same answer."""
+        text = f"{self._seed}/{self._version}/{purpose}"
+        return int.from_bytes(blake2b(text.encode(), digest_size=8).digest())
 
     @abstractmethod
     def _viewer(self) -> int | None:

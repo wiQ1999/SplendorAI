@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from splendor_engine import Game
 
 from splendor_server.schemas import GameState, LogEntry, NewTable, Position, Seat
-from splendor_server.session import GameSession, WrongTurnError, is_blind
+from splendor_server.session import GameSession, Services, WrongTurnError, is_blind
 
 CORRECTION = "correct"
 
@@ -13,13 +13,13 @@ CORRECTION = "correct"
 class PhysicalGame(GameSession):
     """A record of a game played on a real table. Every change can be undone."""
 
-    def __init__(self, table: NewTable) -> None:
+    def __init__(self, table: NewTable, services: Services) -> None:
         if len(table.names) != len(table.position.players):
             raise ValueError("player_count")
         if table.advised >= len(table.names):
             raise ValueError("player_count")
         seats = [Seat(name=name, kind="human") for name in table.names]
-        super().__init__(seats, _create_game(table.position))
+        super().__init__(seats, _create_game(table.position), services)
         self._advised = table.advised
         self._past: list[tuple[Game, list[LogEntry], int]] = []
         self._nobles_before = 0
@@ -64,6 +64,7 @@ class PhysicalGame(GameSession):
                 raise WrongTurnError
             self._game, self._log, self._nobles_before = self._past.pop()
             self._version += 1
+            self.cancel_tasks()
             return self._state()
 
     @contextmanager
@@ -79,6 +80,7 @@ class PhysicalGame(GameSession):
                 raise
             self._past.append(before)
             self._version += 1
+            self.cancel_tasks()
 
     def _viewer(self) -> int:
         return self._advised

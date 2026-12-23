@@ -16,7 +16,13 @@ from splendor_photos.images import Image
 from splendor_photos.reader import Found
 from splendor_server import app as server
 from splendor_server.app import create_app
-from splendor_server.schemas import MapRequest, PhotoPart, PhotoReading, TableMap
+from splendor_server.schemas import (
+    MapRequest,
+    PhotoPart,
+    PhotoReading,
+    TableMap,
+    Ticket,
+)
 
 CORNERS = np.array([[0, 0], [10, 0], [10, 20], [0, 20]], np.float32)
 
@@ -50,7 +56,8 @@ def test_describes_what_a_photo_shows(
     monkeypatch.setattr(server, "photo_reader", FakeReader)
     assert client.get("/api/catalog").json()["reads_photos"] is True
     response = client.post("/api/photos", content=photo())
-    reading = PhotoReading.model_validate(response.json())
+    reading = Ticket.model_validate(response.json()).result
+    assert isinstance(reading, PhotoReading)
     assert (reading.width, reading.height) == (80, 60)
     parts = [(part.kind, part.id, part.count) for part in reading.parts]
     assert parts == [

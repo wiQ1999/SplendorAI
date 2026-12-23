@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from splendor_server.app import create_app
-from splendor_server.schemas import Catalog, GameState
+from splendor_server.schemas import Catalog, GameState, Ticket
 
 
 @pytest.fixture
@@ -19,12 +19,15 @@ def start(client: TestClient, *kinds: str) -> GameState:
 
 
 def post(client: TestClient, state: GameState, move: str | None = None) -> GameState:
-    body: dict[str, int | str] = {"version": state.version}
-    path = "bot-moves"
-    if move is not None:
-        body["move"] = move
-        path = "moves"
-    response = client.post(f"/api/games/{state.id}/{path}", json=body)
+    url = f"/api/games/{state.id}"
+    if move is None:
+        response = client.post(f"{url}/bot-moves", json={"version": state.version})
+        assert response.status_code == 200, response.text
+        result = Ticket.model_validate(response.json()).result
+        assert isinstance(result, GameState)
+        return result
+    body = {"version": state.version, "move": move}
+    response = client.post(f"{url}/moves", json=body)
     assert response.status_code == 200, response.text
     return GameState.model_validate(response.json())
 

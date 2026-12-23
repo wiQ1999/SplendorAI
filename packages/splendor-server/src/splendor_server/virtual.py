@@ -1,35 +1,52 @@
 import secrets
 
-from splendor_engine import Bot, Game
+from splendor_engine import Game, Stop
 
-from splendor_server.bots import create_bot
-from splendor_server.schemas import GameState, Seat
-from splendor_server.session import GameSession, WrongTurnError, is_blind
+from splendor_server.bots import available_kinds, create_bot
+from splendor_server.schemas import BotKind, GameState, Seat
+from splendor_server.session import GameSession, Services, WrongTurnError, is_blind
+from splendor_server.tasks import TaskGoneError
 
 
 class VirtualGame(GameSession):
     """A game played entirely in the app, by people and bots."""
 
-    def __init__(self, seats: list[Seat]) -> None:
-        super().__init__(seats, Game(len(seats), secrets.randbits(64)))
-        self._bots = [
-            None if seat.kind == "human" else create_bot(seat.kind) for seat in seats
-        ]
+    def __init__(self, seats: list[Seat], services: Services) -> None:
+        kinds = [seat.kind for seat in seats if seat.kind != "human"]
+        if not set(kinds) <= set(available_kinds()):
+            raise ValueError("the model of a bot is missing")
+        super().__init__(seats, Game(len(seats), secrets.randbits(64)), services)
 
     def play_human(self, move: str, version: int) -> GameState:
         with self._lock:
             self._check_version(version)
             if self._game.is_over or self._current_bot() is not None:
                 raise WrongTurnError
-            return self._play(move)
+            state = self._play(move)
+            self.cancel_tasks()
+            return state
 
-    def play_bot(self, version: int) -> GameState:
+    def request_bot_move(self, version: int) -> str:
+        """A ticket for the position after the move of the bot."""
         with self._lock:
             self._check_version(version)
-            bot = self._current_bot()
-            if self._game.is_over or bot is None:
+            kind = self._current_bot()
+            if self._game.is_over or kind is None:
                 raise WrongTurnError
-            return self._play(bot.rank(self._game)[0].move)
+            position, seed = self._game.copy(), self._seed_for("move")
+
+            def think(stop: Stop) -> GameState:
+                bot = create_bot(kind, seed, self._iterations, stop)
+                return self._play_bot(bot.rank(position)[0].move, version, stop)
+
+            return self._submit(think, kind)
+
+    def _play_bot(self, move: str, version: int, stop: Stop) -> GameState:
+        with self._lock:
+            if stop.is_requested:
+                raise TaskGoneError
+            self._check_version(version)
+            return self._play(move)
 
     def _play(self, move: str) -> GameState:
         if move not in self._game.legal_moves():
@@ -43,8 +60,9 @@ class VirtualGame(GameSession):
         self._version += 1
         return self._state()
 
-    def _current_bot(self) -> Bot | None:
-        return self._bots[self._game.current_player]
+    def _current_bot(self) -> BotKind | None:
+        kind = self._seats[self._game.current_player].kind
+        return None if kind == "human" else kind
 
     def _legal_moves(self) -> list[str]:
         return [] if self._current_bot() else self._game.legal_moves()

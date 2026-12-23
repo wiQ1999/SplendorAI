@@ -217,6 +217,18 @@ class Hints(BaseModel):
     hints: list[Hint]
 
 
+type TaskResult = GameState | Hints | PhotoReading
+
+
+class Ticket(BaseModel):
+    """Stands for a task in the queue, until the browser has its result."""
+
+    id: str
+    place: int | None
+    """1 for the next task to start; nothing when it is being computed or ready."""
+    result: TaskResult | None
+
+
 class CardWorth(BaseModel):
     """What a card is worth to the viewer, by the rules of the strategy guide."""
 

@@ -219,3 +219,6 @@ __marimo__/
 
 # Training runs
 training/data/
+
+# Settings of this device
+/splendor.toml

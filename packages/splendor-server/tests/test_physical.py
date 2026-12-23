@@ -3,9 +3,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from splendor_server import bots
 from splendor_server.app import create_app
-from splendor_server.schemas import GameState, Hints
+from splendor_server.schemas import GameState, Hints, Ticket
+from splendor_server.settings import Iterations, Settings
 
 type Json = dict[str, object]
 
@@ -14,9 +14,9 @@ TABLE = [[0, 1, 2, 3], [40, 41, 42, 43], [70, 71, 72, 73]]
 
 
 @pytest.fixture
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setattr(bots, "HINT_MILLISECONDS", 50)
-    return TestClient(create_app(tmp_path))
+def client(tmp_path: Path) -> TestClient:
+    settings = Settings(iterations=Iterations(hints=200))
+    return TestClient(create_app(tmp_path, settings))
 
 
 def position(*players: Json, current: int = 0) -> Json:
@@ -42,6 +42,15 @@ def send(client: TestClient, state: GameState, path: str, **body: object) -> Gam
     response = client.request(method, url, json={"version": state.version, **body})
     assert response.status_code == 200, response.text
     return GameState.model_validate(response.json())
+
+
+def ask(client: TestClient, state: GameState) -> Hints:
+    url = f"/api/games/{state.id}/hints"
+    response = client.post(url, json={"version": state.version})
+    assert response.status_code == 200, response.text
+    hints = Ticket.model_validate(response.json()).result
+    assert isinstance(hints, Hints)
+    return hints
 
 
 def test_revealed_cards_are_entered_by_hand(client: TestClient) -> None:
@@ -131,30 +140,23 @@ def test_impossible_position_is_named(client: TestClient) -> None:
 
 def test_hints_are_given_only_on_the_advised_turn(client: TestClient) -> None:
     state = start(client, position())
-    url = f"/api/games/{state.id}/hints"
-    response = client.post(url, json={"version": state.version})
-    hints = Hints.model_validate(response.json()).hints
+    hints = ask(client, state).hints
     assert len(hints) == 3
     assert all(hint.move in state.legal_moves for hint in hints)
     assert all(hint.win_chance is not None for hint in hints)
 
     state = send(client, state, "moves", move="take DSE")
+    url = f"/api/games/{state.id}/hints"
     response = client.post(url, json={"version": state.version})
     assert response.status_code == 409
 
 
 def test_hints_are_kept_until_the_position_changes(client: TestClient) -> None:
     state = start(client, position())
-
-    def ask() -> Hints:
-        url = f"/api/games/{state.id}/hints"
-        response = client.post(url, json={"version": state.version})
-        return Hints.model_validate(response.json())
-
-    first = ask()
-    assert ask() == first
+    first = ask(client, state)
+    assert ask(client, state) == first
     state = send(client, state, "position", position=position())
-    assert ask().version == state.version > first.version
+    assert ask(client, state).version == state.version > first.version
 
 
 def test_whole_game_can_be_recorded(client: TestClient) -> None:
