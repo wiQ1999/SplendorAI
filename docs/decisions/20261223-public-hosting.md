@@ -28,7 +28,6 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 
 1. Build the app on the device, measure bots and photos, and set the budgets.
 2. Start the server and the tunnel automatically with the system.
-3. Ask GitHub Support to delete the old commits with the rulebook, which stay available to anyone who knows their address.
 
 ## Accepted limits
 
