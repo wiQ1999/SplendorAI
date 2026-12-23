@@ -49,6 +49,14 @@ A minute of full load kept the processor at 78 °C without slowing it down, with
 2. Let the settings name the address of the tunnel. The app believes the header with the visitor's address only from its own computer, and in a container the tunnel has another address. Without this all visitors would share one limit of new games.
 3. Add the tunnel as a separate service that starts with the system.
 
+## After publishing
+
+Make `sudo` on the device ask for the password again. The question is turned off for the time of the setup:
+
+```bash
+sudo raspi-config nonint do_sudo_pass 0
+```
+
 ## Accepted limits
 
 Games are kept in memory and disappear when the server restarts.
