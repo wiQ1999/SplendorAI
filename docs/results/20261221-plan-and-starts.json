@@ -2306,7 +2306,7 @@
    "games": 11200,
    "seed": 64,
    "threads": 6,
-   "code_version": "ddd083d",
+   "code_version": "13853f8",
    "unfinished": 2,
    "average_rounds": 27.620089285714286,
    "bots": [
@@ -2480,7 +2480,7 @@
    "games": 6000,
    "seed": 64,
    "threads": 6,
-   "code_version": "ddd083d",
+   "code_version": "13853f8",
    "unfinished": 0,
    "average_rounds": 25.658666666666665,
    "bots": [
@@ -2573,7 +2573,7 @@
    "games": 8000,
    "seed": 64,
    "threads": 6,
-   "code_version": "ddd083d",
+   "code_version": "13853f8",
    "unfinished": 0,
    "average_rounds": 24.176,
    "bots": [

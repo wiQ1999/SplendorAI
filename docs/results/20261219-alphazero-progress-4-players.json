@@ -4,7 +4,7 @@
   "games": 6000,
   "seed": 20261220,
   "threads": 6,
-  "code_version": "918e6ee",
+  "code_version": "22afc65",
   "unfinished": 0,
   "average_rounds": 23.314833333333333,
   "bots": [
@@ -30,7 +30,7 @@
     },
     {
       "name": "before",
-      "bot": "search,models/alphazero.safetensors at 71b6e8a,440,exploration=1.5,penalty=0.1",
+      "bot": "search,models/alphazero.safetensors at f42360e,440,exploration=1.5,penalty=0.1",
       "rating": 1572.586959042166,
       "rating_margin": 71.00682784121159,
       "games": 3552,
@@ -40,7 +40,7 @@
     },
     {
       "name": "tuned",
-      "bot": "search,models/alphazero.safetensors at 71b6e8a,440",
+      "bot": "search,models/alphazero.safetensors at f42360e,440",
       "rating": 1673.7993718009823,
       "rating_margin": 72.16835055077718,
       "games": 3320,
@@ -60,7 +60,7 @@
     },
     {
       "name": "network-before",
-      "bot": "policy,models/alphazero.safetensors at 71b6e8a",
+      "bot": "policy,models/alphazero.safetensors at f42360e",
       "rating": 1462.484853436073,
       "rating_margin": 83.94548716223142,
       "games": 3372,

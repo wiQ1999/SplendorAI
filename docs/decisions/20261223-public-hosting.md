@@ -17,7 +17,7 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 | Server | Raspberry Pi 5 with 8 GB of memory, shared with other small services |
 | Architecture | Unchanged; computation goes through [one queue](20261223-computation-queue.md) |
 | Name | Splendor AI |
-| Repository | Public, after `docs/splendor-rulebook.pdf` is removed from the files and from the git history |
+| Repository | Public. The rulebook of the publisher is removed from the files and from the git history |
 
 ## Proposed
 
@@ -28,7 +28,7 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 
 1. Build the app on the device, measure bots and photos, and set the budgets.
 2. Start the server and the tunnel automatically with the system.
-3. Clean the repository. Rewriting the history needs a force push and separate consent.
+3. Ask GitHub Support to delete the old commits with the rulebook, which stay available to anyone who knows their address.
 
 ## Accepted limits
 

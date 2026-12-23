@@ -87,7 +87,7 @@ On a Ryzen 5 4600H and a GTX 1650 Ti. PPO and AlphaZero ran side by side for abo
 ## How to repeat
 
 The results as JSON, with every setting, lie next to this file: `20261219-first-tournament-<players>-players.json` and `20261219-search-depth-<players>-players.json`.
-Code version `930e87b`, seed 20261219, deals 200 per pair, 3500 and 3000. MCTS had 820, 650 and 540 iterations, the search bots 440:
+Code version `a2339e8`, seed 20261219, deals 200 per pair, 3500 and 3000. MCTS had 820, 650 and 540 iterations, the search bots 440:
 
 ```bash
 target/release/lab tournament --players 2 --deals 200 --seed 20261219 \

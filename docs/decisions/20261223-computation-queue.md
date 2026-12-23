@@ -24,7 +24,7 @@ Until now every thread built its own tree, and the results were added up. Games 
 | 12 trees × 200 with 4 trees × 600 (same work) | 45.7% ± 6.6 | 184 |
 | 4 trees × 800 with 1 tree × 800 (four times the work) | 54.3% ± 6.9 | 176 |
 
-These budgets are smaller than those in the app, so the differences there may not be the same. Measured with a temporary program at commit `c5b2468`.
+These budgets are smaller than those in the app, so the differences there may not be the same. Measured with a temporary program at commit `4d13024`.
 
 ## Configuration
 

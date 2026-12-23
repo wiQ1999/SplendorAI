@@ -3,7 +3,7 @@
 Reference spec for the game engine. Verified on 2026-12-18 against two publisher rulebooks:
 
 - [10th anniversary edition, 2024](https://cdn.svc.asmodee.net/production-spacecowboys/uploads/2025/10/SCSPL01EN_SPLENDOR_RULES_LIGHT.pdf) — takes precedence, because it is newer and more precise
-- [Original edition, 2014](splendor-rulebook.pdf)
+- Original edition, 2014 — not kept in the repository, because it is copyrighted
 
 Rules marked **(project rule)** are not covered by either rulebook.
 

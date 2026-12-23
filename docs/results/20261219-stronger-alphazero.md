@@ -84,8 +84,8 @@ MuZero is not worth trying: it learns the rules of a game, while this project ha
 
 ## How to repeat
 
-Code version `918e6ee`, seeds 20261219, 20261220 and 20261221. Every setting is in the JSON files next to this report: `20261219-stronger-alphazero-*`, `20261219-alphazero-progress-*` and `20261219-alphazero-depth-*`.
-The PPO network with search keeps the old settings, `exploration=1.5,penalty=0.1`, so that the field matches the first tournament. The old AlphaZero network is `models/alphazero.safetensors` at commit `71b6e8a`.
+Code version `22afc65`, seeds 20261219, 20261220 and 20261221. Every setting is in the JSON files next to this report: `20261219-stronger-alphazero-*`, `20261219-alphazero-progress-*` and `20261219-alphazero-depth-*`.
+The PPO network with search keeps the old settings, `exploration=1.5,penalty=0.1`, so that the field matches the first tournament. The old AlphaZero network is `models/alphazero.safetensors` at commit `f42360e`.
 
 ```bash
 cd training
