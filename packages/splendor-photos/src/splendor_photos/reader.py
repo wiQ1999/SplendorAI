@@ -92,14 +92,21 @@ class _Session(Protocol):
 
 
 class PhotoReader:
-    def __init__(self, folder: Path, looks: list[tuple[int, int, int]]) -> None:
+    def __init__(
+        self,
+        folder: Path,
+        looks: list[tuple[int, int, int]],
+        threads: int | None = None,
+    ) -> None:
         """`looks` gives the tier, bonus and points of every card.
+
+        By default one photo is read with all processors.
 
         Raises `FileNotFoundError` if a network is missing in the folder.
         """
         self._first_alike = [looks.index(look) for look in looks]
         self._detector, self._reader, self._counter = (
-            _open(folder / f"{name}.onnx") for name in NETWORKS
+            _open(folder / f"{name}.onnx", threads) for name in NETWORKS
         )
 
     def read(self, photo: Image) -> list[Found]:
@@ -187,11 +194,15 @@ def decode(data: bytes) -> Image:
     raise ValueError("photo_format")
 
 
-def _open(path: Path) -> _Session:
+def _open(path: Path, threads: int | None) -> _Session:
     if not path.is_file():
         raise FileNotFoundError(path)
+    options = onnxruntime.SessionOptions()  # pyright: ignore
+    options.intra_op_num_threads = threads or 0  # pyright: ignore
     session = onnxruntime.InferenceSession(  # pyright: ignore[reportUnknownMemberType]
-        path, providers=["CPUExecutionProvider"]
+        path,
+        options,  # pyright: ignore[reportUnknownArgumentType]
+        providers=["CPUExecutionProvider"],
     )
     return cast(_Session, session)
 

@@ -141,7 +141,7 @@ def read_boxes(
         "reader": Says(answer),
         "counter": Counts(answer),
     }
-    monkeypatch.setattr(reader, "_open", lambda path: networks[path.stem])  # pyright: ignore
+    monkeypatch.setattr(reader, "_open", lambda path, _: networks[path.stem])  # pyright: ignore
     # The boxes fill the photo, so that it is searched only once.
     return PhotoReader(Path(), LOOKS).read(np.zeros((1024, 1024, 3), np.uint8))
 
@@ -179,7 +179,7 @@ def test_looks_closer_at_a_small_part_of_the_photo(
 ) -> None:
     detector = FindsWhite()
     networks = {"detector": detector, "reader": Says(5), "counter": Counts(5)}
-    monkeypatch.setattr(reader, "_open", lambda path: networks[path.stem])  # pyright: ignore
+    monkeypatch.setattr(reader, "_open", lambda path, _: networks[path.stem])  # pyright: ignore
     photo = np.zeros((3000, 4000, 3), np.uint8)
     photo[2000:2180, 3000:3120] = 255
     found = PhotoReader(Path(), LOOKS).read(photo)
