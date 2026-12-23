@@ -10,7 +10,9 @@ mod splendor_engine {
     use pyo3::types::PyTuple;
 
     #[pymodule_export]
-    use crate::bot::{Bot, CardWorth, Effect, Plan, RankedMove, effects, plan};
+    use crate::bot::{
+        Bot, CardWorth, Effect, Network, Plan, RankedMove, Stop, Trees, effects, plan,
+    };
     #[pymodule_export]
     use crate::game::Game;
     #[pymodule_export]

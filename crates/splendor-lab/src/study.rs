@@ -148,12 +148,12 @@ fn play_game(options: &Options, evaluator: &dyn Evaluator, players: usize, seed:
             (only, None)
         } else {
             let view = game.view(seat);
-            let budget = Budget::Iterations(options.iterations);
+            let budget = Budget::new(options.iterations);
             let result = search(
                 &view,
                 evaluator,
                 SearchSettings::default(),
-                budget,
+                &budget,
                 &mut rng,
             );
             let total: u32 = result.moves.iter().map(|stats| stats.visits).sum();

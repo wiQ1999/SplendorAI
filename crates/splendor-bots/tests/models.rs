@@ -120,12 +120,12 @@ fn guided_search_takes_a_certain_win() {
     let game = one_move_from_winning();
     let evaluator = HeuristicEvaluator::evolved();
     let mut rng = Pcg64::seed_from_u64(1);
-    let budget = Budget::Iterations(300);
+    let budget = Budget::new(300);
     let result = search(
         &game,
         &evaluator,
         SearchSettings::default(),
-        budget,
+        &budget,
         &mut rng,
     );
     let best = result.moves.iter().max_by_key(|stats| stats.visits);

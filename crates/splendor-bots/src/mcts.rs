@@ -1,21 +1,12 @@
-use std::time::{Duration, Instant};
-
 use rand::seq::IndexedRandom;
 use rand::{Rng, RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 use splendor_engine::{Game, Move, MoveList, Phase};
 
-use crate::{Bot, RankedMove};
+use crate::{Bot, Budget, RankedMove};
 
 const EXPLORATION: f32 = 0.7;
 const ROOT: usize = 0;
-
-#[derive(Clone, Copy, Debug)]
-pub enum Budget {
-    /// Iterations per thread; gives repeatable results.
-    Iterations(u32),
-    Time(Duration),
-}
 
 /// Information-set Monte Carlo tree search.
 ///
@@ -23,15 +14,13 @@ pub enum Budget {
 /// sequence of moves rather than one exact position. Each player maximizes their own reward.
 pub struct Mcts {
     budget: Budget,
-    threads: usize,
     rng: Pcg64,
 }
 
 impl Mcts {
-    pub fn new(budget: Budget, threads: usize, seed: u64) -> Self {
+    pub fn new(budget: Budget, seed: u64) -> Self {
         Mcts {
             budget,
-            threads: threads.max(1),
             rng: Pcg64::seed_from_u64(seed),
         }
     }
@@ -48,26 +37,12 @@ impl Bot for Mcts {
             return moves.into_iter().map(only).collect();
         }
 
-        let budget = self.budget;
-        let seeds: Vec<u64> = (0..self.threads).map(|_| self.rng.random()).collect();
-        let trees: Vec<Tree> = std::thread::scope(|scope| {
-            let workers: Vec<_> = seeds
-                .into_iter()
-                .map(|seed| scope.spawn(move || Tree::search(view, budget, seed)))
-                .collect();
-            let join = |worker: std::thread::ScopedJoinHandle<'_, Tree>| {
-                worker.join().expect("search does not panic")
-            };
-            workers.into_iter().map(join).collect()
-        });
-
+        let tree = Tree::search(view, &self.budget, self.rng.random());
         let mut totals: Vec<_> = moves
             .into_iter()
             .map(|mv| {
-                let stats = trees.iter().filter_map(|tree| tree.root_child(mv));
-                let (visits, reward) = stats.fold((0, 0.0), |sum, node| {
-                    (sum.0 + node.visits, sum.1 + node.reward)
-                });
+                let node = tree.root_child(mv);
+                let (visits, reward) = node.map_or((0, 0.0), |node| (node.visits, node.reward));
                 (mv, visits, reward)
             })
             .collect();
@@ -115,20 +90,12 @@ struct Tree {
 }
 
 impl Tree {
-    fn search(view: &Game, budget: Budget, seed: u64) -> Tree {
+    fn search(view: &Game, budget: &Budget, seed: u64) -> Tree {
         let mut tree = Tree {
             nodes: vec![Node::new(Move::Pass)],
             rng: Pcg64::seed_from_u64(seed),
         };
-        match budget {
-            Budget::Iterations(count) => (0..count).for_each(|_| tree.iterate(view)),
-            Budget::Time(limit) => {
-                let start = Instant::now();
-                while start.elapsed() < limit {
-                    tree.iterate(view);
-                }
-            }
-        }
+        budget.spend(|| tree.iterate(view));
         tree
     }
 

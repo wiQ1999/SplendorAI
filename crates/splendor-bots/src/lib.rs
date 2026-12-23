@@ -1,5 +1,6 @@
 //! Splendor bots. Every bot sees only what its player would see at the table.
 
+mod budget;
 pub mod choices;
 mod effects;
 pub mod encoding;
@@ -18,13 +19,14 @@ mod search;
 mod spec;
 mod trees;
 
+pub use budget::{Budget, Stop};
 pub use effects::{Effect, effects};
 pub use error::ModelError;
 pub use evaluator::{Evaluation, Evaluator, HeuristicEvaluator};
 pub use greedy::Greedy;
 pub use habit::Habit;
 pub use heuristic::Weights;
-pub use mcts::{Budget, Mcts};
+pub use mcts::Mcts;
 pub use network::{Network, PolicyBot};
 pub use plan::{Advice, CardWorth, Demand, Planner, Purpose, Step, advise};
 pub use random::Random;

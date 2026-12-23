@@ -1,8 +1,12 @@
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
 use rand::SeedableRng;
 use rand_pcg::Pcg64;
-use splendor_bots::{Bot, Budget, Greedy, Mcts, Planner, Random, Weights, choose};
+use splendor_bots::{
+    Bot, Budget, Greedy, HeuristicEvaluator, Mcts, Planner, Random, SearchBot, Stop, Weights,
+    choose,
+};
 use splendor_engine::Game;
 
 fn greedy(seed: u64) -> Box<dyn Bot> {
@@ -10,7 +14,7 @@ fn greedy(seed: u64) -> Box<dyn Bot> {
 }
 
 fn mcts(iterations: u32, seed: u64) -> Box<dyn Bot> {
-    Box::new(Mcts::new(Budget::Iterations(iterations), 1, seed))
+    Box::new(Mcts::new(Budget::new(iterations), seed))
 }
 
 /// Share of wins of the first bot over games played from alternating seats.
@@ -75,10 +79,23 @@ fn mcts_is_repeatable_with_an_iteration_budget() {
 }
 
 #[test]
-fn mcts_respects_its_time_budget() {
+fn searches_can_be_stopped() {
     let mut rng = Pcg64::seed_from_u64(4);
     let game = Game::new(4, &mut rng).unwrap();
-    let start = Instant::now();
-    Mcts::new(Budget::Time(Duration::from_millis(100)), 2, 0).rank(&game);
-    assert!(start.elapsed() < Duration::from_millis(600));
+    let stop = Stop::default();
+    let budget = || Budget::new(u32::MAX).with_stop(stop.clone());
+    let evaluator = Arc::new(HeuristicEvaluator::evolved());
+    let mut mcts = Mcts::new(budget(), 0);
+    let mut guided = SearchBot::new(evaluator, budget(), 0);
+    std::thread::scope(|scope| {
+        let searches = [
+            scope.spawn(|| mcts.rank(&game)),
+            scope.spawn(|| guided.rank(&game)),
+        ];
+        std::thread::sleep(Duration::from_millis(20));
+        stop.request();
+        for search in searches {
+            assert_eq!(search.join().unwrap().len(), game.legal_moves().len());
+        }
+    });
 }

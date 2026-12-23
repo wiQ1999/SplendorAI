@@ -86,8 +86,8 @@ fn play_game(
                 false => options.quick,
             };
             let view = game.view(game.current_player());
-            let budget = Budget::Iterations(iterations);
-            let result = search(&view, evaluator, settings, budget, &mut rng);
+            let budget = Budget::new(iterations);
+            let result = search(&view, evaluator, settings, &budget, &mut rng);
             let is_varied = game.round() < options.varied_rounds;
             let mv = pick(&result, is_varied, &mut rng);
             decisions.push(Decision {

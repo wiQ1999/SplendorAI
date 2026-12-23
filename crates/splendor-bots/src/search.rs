@@ -1,6 +1,5 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
-use std::time::Instant;
 
 use rand::{RngExt, SeedableRng};
 use rand_distr::{Distribution, Gamma};
@@ -67,7 +66,7 @@ pub fn search(
     view: &Game,
     evaluator: &dyn Evaluator,
     settings: SearchSettings,
-    budget: Budget,
+    budget: &Budget,
     rng: &mut Pcg64,
 ) -> SearchResult {
     let mut tree = Tree {
@@ -75,15 +74,7 @@ pub fn search(
         evaluator,
         settings,
     };
-    match budget {
-        Budget::Iterations(count) => (0..count).for_each(|_| tree.iterate(view, rng)),
-        Budget::Time(limit) => {
-            let start = Instant::now();
-            while start.elapsed() < limit {
-                tree.iterate(view, rng);
-            }
-        }
-    }
+    budget.spend(|| tree.iterate(view, rng));
     tree.into_result(view)
 }
 
@@ -287,17 +278,15 @@ pub struct SearchBot {
     evaluator: Arc<dyn Evaluator>,
     settings: SearchSettings,
     budget: Budget,
-    threads: usize,
     rng: Pcg64,
 }
 
 impl SearchBot {
-    pub fn new(evaluator: Arc<dyn Evaluator>, budget: Budget, threads: usize, seed: u64) -> Self {
+    pub fn new(evaluator: Arc<dyn Evaluator>, budget: Budget, seed: u64) -> Self {
         SearchBot {
             evaluator,
             settings: SearchSettings::default(),
             budget,
-            threads: threads.max(1),
             rng: Pcg64::seed_from_u64(seed),
         }
     }
@@ -322,32 +311,18 @@ impl Bot for SearchBot {
             return actions.into_iter().map(only).collect();
         }
 
-        let seeds: Vec<u64> = (0..self.threads).map(|_| self.rng.random()).collect();
-        let (evaluator, settings, budget) = (&*self.evaluator, self.settings, self.budget);
-        let results: Vec<SearchResult> = std::thread::scope(|scope| {
-            let workers: Vec<_> = seeds
-                .into_iter()
-                .map(|seed| {
-                    let mut rng = Pcg64::seed_from_u64(seed);
-                    scope.spawn(move || search(view, evaluator, settings, budget, &mut rng))
-                })
-                .collect();
-            let join = |worker: std::thread::ScopedJoinHandle<'_, SearchResult>| {
-                worker.join().expect("search does not panic")
-            };
-            workers.into_iter().map(join).collect()
-        });
-
+        let mut rng = Pcg64::seed_from_u64(self.rng.random());
+        let result = search(
+            view,
+            &*self.evaluator,
+            self.settings,
+            &self.budget,
+            &mut rng,
+        );
         let mut totals: Vec<_> = moves
             .into_iter()
-            .enumerate()
-            .map(|(i, mv)| {
-                let stats = results.iter().map(|result| &result.moves[i]);
-                let (visits, value) = stats.fold((0, 0.0), |sum, stats| {
-                    (sum.0 + stats.visits, sum.1 + stats.value)
-                });
-                (mv, visits, value)
-            })
+            .zip(result.moves)
+            .map(|(mv, stats)| (mv, stats.visits, stats.value))
             .collect();
         totals.sort_by_key(|&(_, visits, _)| std::cmp::Reverse(visits));
         totals

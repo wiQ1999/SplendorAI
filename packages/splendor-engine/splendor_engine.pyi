@@ -142,6 +142,30 @@ class RankedMove:
         """Estimated probability of winning, for bots that can tell."""
 
 @final
+class Network:
+    """A model shared by any number of bots.
+
+    An unreadable or outdated file raises `ValueError`, also for `Trees`.
+    """
+
+    def __new__(cls, path: str | PathLike[str]) -> Network: ...
+
+@final
+class Trees:
+    """A model shared by any number of bots."""
+
+    def __new__(cls, path: str | PathLike[str]) -> Trees: ...
+
+@final
+class Stop:
+    """Ends a search early, from another thread. Its result should then be dropped."""
+
+    def __new__(cls) -> Stop: ...
+    def request(self) -> None: ...
+    @property
+    def is_requested(self) -> bool: ...
+
+@final
 class Bot:
     """Bots see only what the current player would see at the table."""
 
@@ -153,19 +177,17 @@ class Bot:
     def evolved(seed: int) -> Bot:
         """The greedy bot with weights found by evolution."""
     @staticmethod
-    def mcts(milliseconds: int, threads: int, seed: int) -> Bot: ...
+    def mcts(iterations: int, seed: int, stop: Stop | None = None) -> Bot:
+        """The same seed and iterations always give the same moves, also in `search`."""
     @staticmethod
-    def trees(model: str | PathLike[str], seed: int) -> Bot:
-        """Looks one move ahead with boosted trees.
-
-        An unreadable or outdated model raises `ValueError`, here and below.
-        """
+    def trees(model: Trees, seed: int) -> Bot:
+        """Looks one move ahead with boosted trees."""
     @staticmethod
-    def policy(model: str | PathLike[str], seed: int) -> Bot:
+    def policy(model: Network, seed: int) -> Bot:
         """Plays the first choice of a network, without search."""
     @staticmethod
     def search(
-        model: str | PathLike[str], milliseconds: int, threads: int, seed: int
+        model: Network, iterations: int, seed: int, stop: Stop | None = None
     ) -> Bot:
         """Tree search guided by a network."""
     def rank(self, game: Game) -> list[RankedMove]:

@@ -34,9 +34,9 @@ fn main() {
     let iterations = 200;
     measure("search", f64::from(iterations), &|game| {
         let mut rng = Pcg64::seed_from_u64(1);
-        let budget = Budget::Iterations(iterations);
+        let budget = Budget::new(iterations);
         let settings = SearchSettings::default();
-        black_box(search(game, &network, settings, budget, &mut rng));
+        black_box(search(game, &network, settings, &budget, &mut rng));
     });
 }
 

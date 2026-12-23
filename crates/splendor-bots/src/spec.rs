@@ -93,9 +93,7 @@ impl BotSpec {
             BotSpec::Greedy => Box::new(Greedy::new(Weights::default(), seed)),
             BotSpec::Evolved => Box::new(Greedy::evolved(seed)),
             BotSpec::Plan(left_out) => Box::new(Planner::new(*left_out, seed)),
-            BotSpec::Mcts(iterations) => {
-                Box::new(Mcts::new(Budget::Iterations(*iterations), 1, seed))
-            }
+            BotSpec::Mcts(iterations) => Box::new(Mcts::new(Budget::new(*iterations), seed)),
             BotSpec::Trees(trees) => Box::new(TreeBot::new(trees.clone(), seed)),
             BotSpec::Rules(trees) => Box::new(RuleBot::new(trees.clone(), seed)),
             BotSpec::Policy(network) => Box::new(PolicyBot::new(network.clone(), seed)),
@@ -104,8 +102,8 @@ impl BotSpec {
                 iterations,
                 settings,
             } => {
-                let budget = Budget::Iterations(*iterations);
-                let bot = SearchBot::new(evaluator.clone(), budget, 1, seed);
+                let budget = Budget::new(*iterations);
+                let bot = SearchBot::new(evaluator.clone(), budget, seed);
                 Box::new(bot.with_settings(*settings))
             }
         }

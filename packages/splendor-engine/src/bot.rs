@@ -1,11 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
-use bots::{
-    Budget, Greedy, Mcts, ModelError, Network, PolicyBot, Random, SearchBot, TreeBot, Trees,
-    Weights,
-};
+use bots::{Budget, Greedy, Mcts, ModelError, PolicyBot, Random, SearchBot, TreeBot, Weights};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -15,6 +11,51 @@ use crate::game::{Game, parse};
 pub struct RankedMove {
     r#move: String,
     win_chance: Option<f32>,
+}
+
+/// Loaded once and shared by any number of bots.
+#[pyclass(frozen, module = "splendor_engine")]
+pub struct Network(Arc<bots::Network>);
+
+#[pymethods]
+impl Network {
+    #[new]
+    fn new(path: PathBuf) -> PyResult<Self> {
+        bots::Network::load(&path).map(Network).map_err(to_py_error)
+    }
+}
+
+/// Loaded once and shared by any number of bots.
+#[pyclass(frozen, module = "splendor_engine")]
+pub struct Trees(Arc<bots::Trees>);
+
+#[pymethods]
+impl Trees {
+    #[new]
+    fn new(path: PathBuf) -> PyResult<Self> {
+        bots::Trees::load(&path).map(Trees).map_err(to_py_error)
+    }
+}
+
+#[pyclass(frozen, module = "splendor_engine")]
+#[derive(Default)]
+pub struct Stop(bots::Stop);
+
+#[pymethods]
+impl Stop {
+    #[new]
+    fn new() -> Self {
+        Stop::default()
+    }
+
+    fn request(&self) {
+        self.0.request();
+    }
+
+    #[getter]
+    fn is_requested(&self) -> bool {
+        self.0.is_requested()
+    }
 }
 
 #[pyclass(module = "splendor_engine")]
@@ -46,35 +87,33 @@ impl Bot {
     }
 
     #[staticmethod]
-    fn trees(model: PathBuf, seed: u64) -> PyResult<Self> {
-        let trees = Trees::load(&model).map_err(to_py_error)?;
-        Ok(Bot {
-            bot: Box::new(TreeBot::new(trees, seed)),
-        })
-    }
-
-    #[staticmethod]
-    fn policy(model: PathBuf, seed: u64) -> PyResult<Self> {
-        let network = Network::load(&model).map_err(to_py_error)?;
-        Ok(Bot {
-            bot: Box::new(PolicyBot::new(network, seed)),
-        })
-    }
-
-    #[staticmethod]
-    fn search(model: PathBuf, milliseconds: u64, threads: usize, seed: u64) -> PyResult<Self> {
-        let network = Network::load(&model).map_err(to_py_error)?;
-        let budget = Budget::Time(Duration::from_millis(milliseconds));
-        Ok(Bot {
-            bot: Box::new(SearchBot::new(Arc::new(network), budget, threads, seed)),
-        })
-    }
-
-    #[staticmethod]
-    fn mcts(milliseconds: u64, threads: usize, seed: u64) -> Self {
-        let budget = Budget::Time(Duration::from_millis(milliseconds));
+    fn trees(model: &Trees, seed: u64) -> Self {
         Bot {
-            bot: Box::new(Mcts::new(budget, threads, seed)),
+            bot: Box::new(TreeBot::new(model.0.clone(), seed)),
+        }
+    }
+
+    #[staticmethod]
+    fn policy(model: &Network, seed: u64) -> Self {
+        Bot {
+            bot: Box::new(PolicyBot::new(model.0.clone(), seed)),
+        }
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (model, iterations, seed, stop=None))]
+    fn search(model: &Network, iterations: u32, seed: u64, stop: Option<&Stop>) -> Self {
+        let evaluator = Arc::new(model.0.clone());
+        Bot {
+            bot: Box::new(SearchBot::new(evaluator, budget(iterations, stop), seed)),
+        }
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (iterations, seed, stop=None))]
+    fn mcts(iterations: u32, seed: u64, stop: Option<&Stop>) -> Self {
+        Bot {
+            bot: Box::new(Mcts::new(budget(iterations, stop), seed)),
         }
     }
 
@@ -89,6 +128,11 @@ impl Bot {
             })
             .collect()
     }
+}
+
+fn budget(iterations: u32, stop: Option<&Stop>) -> Budget {
+    let stop = stop.map(|stop| stop.0.clone()).unwrap_or_default();
+    Budget::new(iterations).with_stop(stop)
 }
 
 fn to_py_error(error: ModelError) -> PyErr {
