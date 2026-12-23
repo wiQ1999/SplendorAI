@@ -168,7 +168,7 @@ cp source/splendor.example.toml splendor.toml
 docker compose up -d --build
 ```
 
-The first build downloads about 2 GB and compiles the engine, so it takes a while. Later ones compile only what changed.
+The first build downloads about 2 GB and compiles the engine, which takes about 3 minutes. Later ones compile only what changed.
 
 Open `http://homeserver.local:8000` on the laptop. The address in the log of the app belongs to the container and does not work from outside.
 
