@@ -111,7 +111,8 @@ const english = {
 
   suggest: 'Suggest moves',
   level: (tier: number) => `Level ${tier}, costs`,
-  advising: 'Thinking…',
+  advising: (place: number | null) =>
+    place === null ? 'Thinking… Cancel' : `Number ${place} in line… Cancel`,
   hints: 'Best moves',
   hintsNote:
     'The chance of winning is an estimate of the strongest bot. The points below a move are its effects, not the reasons of the bot.',
@@ -193,7 +194,8 @@ const english = {
   returnToken: (token: string) => `Return ${token}`,
   hand: 'Reserved',
 
-  thinking: (name: string) => `${name} is thinking…`,
+  thinking: (name: string, place: number | null) =>
+    place === null ? `${name} is thinking…` : `${name} is number ${place} in line…`,
   yourTurn: (name: string) => `${name}: pick gems or a card.`,
   pickMore: 'Pick more gems, or tap one again to change.',
   confirmTake: 'Take the marked gems?',
@@ -221,8 +223,10 @@ const english = {
     more: 'Add more photos',
     advice:
       'Take a photo of the whole table from the side of every player, at an angle, so that stacks can be counted. Start from your own seat. Bought cards may overlap if their points and gems stay in view.',
-    reading: (photo: number, count: number) =>
-      count === 1 ? 'Reading the photo…' : `Reading photo ${photo} of ${count}…`,
+    reading: (photo: number, count: number, place: number | null) => {
+      const which = count === 1 ? 'the photo' : `photo ${photo} of ${count}`
+      return place === null ? `Reading ${which}…` : `Number ${place} in line to read ${which}…`
+    },
     joining: 'Putting the table together…',
     title: 'Check the table',
     views: 'Map and photos',

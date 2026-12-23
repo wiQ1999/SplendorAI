@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError, api, type Catalog, type MapPart, type PhotoReading, type TableMap } from '../api'
 import { areasIn, isUncertain, prepare, withSeat } from '../photo'
 import { mistakesIn } from '../mistakes'
+import { CancelledError } from '../tasks'
 import { describeMistake, photoError, text } from '../text'
 import { PartEditor } from './PartEditor'
 import { Sheet } from './Sheet'
@@ -35,18 +36,31 @@ export function TableScan({ catalog, names, advised, onUse }: Props) {
   const [shown, setShown] = useState<number | null>(null)
   const [edited, setEdited] = useState<number | null>(null)
   const urls = useRef<string[]>([])
+  const reading = useRef<AbortController | null>(null)
+
+  const stop = () => {
+    reading.current?.abort()
+    reading.current = null
+    setProgress(null)
+  }
 
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), [])
+  useEffect(() => () => reading.current?.abort(), [])
 
   const read = async (files: File[]) => {
     setError(null)
+    const control = new AbortController()
+    reading.current = control
     const all = result ? [...photos] : []
     try {
       for (const [index, file] of files.entries()) {
-        setProgress(text.scan.reading(index + 1, files.length))
+        const show = (place: number | null) =>
+          setProgress(text.scan.reading(index + 1, files.length, place))
+        show(null)
         const photo = await prepare(file).catch(() => null)
         if (photo === null) throw new ApiError(422, 'photo_format')
-        const reading = await api.readPhoto(photo)
+        if (control.signal.aborted) throw new CancelledError()
+        const reading = await api.readPhoto(photo, { signal: control.signal, onPlace: show })
         const url = URL.createObjectURL(photo)
         urls.current.push(url)
         all.push({ url, reading })
@@ -54,13 +68,16 @@ export function TableScan({ catalog, names, advised, onUse }: Props) {
       setProgress(text.scan.joining)
       const readings = all.map(({ reading }) => reading)
       const map = await api.mapTable(readings, names.length)
+      if (control.signal.aborted) throw new CancelledError()
       setPhotos(all)
       setResult({ map, seats: names.map((_, area) => (advised + area) % names.length) })
       setShown(null)
     } catch (reason) {
-      setError(reason instanceof ApiError ? photoError(reason.detail) : text.connectionLost)
+      if (!(reason instanceof CancelledError)) {
+        setError(reason instanceof ApiError ? photoError(reason.detail) : text.connectionLost)
+      }
     }
-    setProgress(null)
+    if (reading.current === control) setProgress(null)
   }
 
   const change = (index: number, part: MapPart | null) => {
@@ -78,12 +95,18 @@ export function TableScan({ catalog, names, advised, onUse }: Props) {
 
   return (
     <div className="scan">
-      <PhotoButton label={text.scan.choose} progress={progress} onFiles={read} />
+      <PhotoButton label={text.scan.choose} progress={progress} onFiles={read} onStop={stop} />
       <p className="hint">{text.scan.advice}</p>
       {error && !result && <p role="alert">{error}</p>}
 
       {result && (
-        <Sheet title={text.scan.title} onCancel={() => setResult(null)}>
+        <Sheet
+          title={text.scan.title}
+          onCancel={() => {
+            stop()
+            setResult(null)
+          }}
+        >
           <div className="views" role="group" aria-label={text.scan.views}>
             {[null, ...photos.keys()].map((view) => (
               <button key={view} aria-pressed={view === shown} onClick={() => setShown(view)}>
@@ -153,7 +176,7 @@ export function TableScan({ catalog, names, advised, onUse }: Props) {
           )}
 
           {error && <p role="alert">{error}</p>}
-          <PhotoButton label={text.scan.more} progress={progress} onFiles={read} />
+          <PhotoButton label={text.scan.more} progress={progress} onFiles={read} onStop={stop} />
           <button
             className="primary"
             disabled={parts.length === 0 || progress !== null}
@@ -187,9 +210,10 @@ interface ButtonProps {
   /** What is happening now, while the button cannot be used. */
   progress: string | null
   onFiles: (files: File[]) => Promise<void>
+  onStop: () => void
 }
 
-function PhotoButton({ label, progress, onFiles }: ButtonProps) {
+function PhotoButton({ label, progress, onFiles, onStop }: ButtonProps) {
   const id = useId()
   return (
     <div className="photo-input">
@@ -209,6 +233,11 @@ function PhotoButton({ label, progress, onFiles }: ButtonProps) {
           if (files.length > 0) void onFiles(files)
         }}
       />
+      {progress && (
+        <button className="quiet" onClick={onStop}>
+          {text.cancel}
+        </button>
+      )}
     </div>
   )
 }

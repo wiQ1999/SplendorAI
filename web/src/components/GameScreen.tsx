@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   api,
@@ -11,6 +11,7 @@ import { type Flight, flightsBetween, heldDuringFlights } from '../flights'
 import { canShowPlan, isPlanShown, rememberPlanShown } from '../livePlan'
 import { isSameTarget, NO_PICKS, picksOf, pickGem, type Target } from '../moves'
 import { positionOf } from '../position'
+import { CancelledError } from '../tasks'
 import { describeMove, text } from '../text'
 import { Actions } from './Actions'
 import { Bank } from './Bank'
@@ -32,6 +33,10 @@ interface Transfer {
   seat: number
   players: Player[]
 }
+
+/** The position changed, or the server dropped a task that nobody asked about. */
+const isOutdated = (reason: unknown) =>
+  reason instanceof ApiError && (reason.status === 409 || reason.status === 410)
 
 const prefersStillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -62,7 +67,10 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const [offline, setOffline] = useState(false)
   const [transfer, setTransfer] = useState<Transfer | null>(null)
   const [hints, setHints] = useState<Hint[] | null>(null)
-  const [advising, setAdvising] = useState(false)
+  /** Place of a bot in the queue of the server, if it has to wait. */
+  const [botPlace, setBotPlace] = useState<number | null>(null)
+  const [advice, setAdvice] = useState<{ place: number | null } | null>(null)
+  const adviceControl = useRef<AbortController | null>(null)
   const [planShown, setPlanShown] = useState(isPlanShown)
   const [correcting, setCorrecting] = useState(false)
   /** Reserved card of the current player that is being identified. */
@@ -86,13 +94,14 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
         setTransfer(transferBetween(game, next))
         onChange(next)
       } catch (reason) {
-        if (reason instanceof ApiError && reason.status === 409) {
-          // Another tab or device was faster: show the position it left.
+        if (isOutdated(reason)) {
+          // Show the position left by another tab or device. A bot is then asked again.
           await api.game(game.id).then(onChange, () => setOffline(true))
-        } else {
+        } else if (!(reason instanceof CancelledError)) {
           setOffline(true)
         }
       }
+      setBotPlace(null)
       setBusy(false)
     },
     [game, onChange],
@@ -100,31 +109,52 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
 
   useEffect(() => {
     if (game.is_over || humanTurn || offline || transfer) return
-    const timer = setTimeout(() => void send(() => api.playBot(game)), BOT_DELAY)
-    return () => clearTimeout(timer)
+    const control = new AbortController()
+    const waiting = { signal: control.signal, onPlace: setBotPlace }
+    const timer = setTimeout(() => void send(() => api.playBot(game, waiting)), BOT_DELAY)
+    return () => {
+      clearTimeout(timer)
+      control.abort()
+    }
   }, [game, humanTurn, offline, transfer, send])
 
   const land = useCallback(() => setTransfer(null), [])
 
+  const stopAdvice = useCallback(() => {
+    adviceControl.current?.abort()
+    adviceControl.current = null
+    setAdvice(null)
+  }, [])
+
+  // Hints concern one position, so they end with it, or when the person leaves.
+  useEffect(() => stopAdvice, [game, stopAdvice])
+
   const play = (move: string, card?: number) => {
+    stopAdvice()
     clear()
     setIdentifying(null)
     void send(() => api.play(game, move, card))
   }
 
   const undo = () => {
+    stopAdvice()
     clear()
     void send(() => api.undo(game))
   }
 
   const advise = async () => {
-    setAdvising(true)
+    const control = new AbortController()
+    adviceControl.current = control
+    setAdvice({ place: null })
+    const onPlace = (place: number | null) => setAdvice({ place })
     try {
-      setHints((await api.hints(game)).hints)
-    } catch {
-      setOffline(true)
+      setHints((await api.hints(game, { signal: control.signal, onPlace })).hints)
+    } catch (reason) {
+      if (reason instanceof CancelledError) return
+      if (isOutdated(reason)) void send(() => api.game(game.id))
+      else setOffline(true)
     }
-    setAdvising(false)
+    setAdvice(null)
   }
 
   /** Marks the suggested move on the board, or plays it when there is nothing to mark. */
@@ -179,8 +209,8 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const tools = (
     <>
       {mayAsk && (
-        <button className="quiet" disabled={busy || advising} onClick={advise}>
-          {advising ? text.advising : text.suggest}
+        <button className="quiet" disabled={busy} onClick={advice ? stopAdvice : advise}>
+          {advice ? text.advising(advice.place) : text.suggest}
         </button>
       )}
       {game.physical && (
@@ -272,6 +302,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
               picks={picks}
               target={target}
               active={active}
+              botPlace={botPlace}
               announcement={transfer && announce(game, catalog)}
               onMove={play}
               onCancel={clear}

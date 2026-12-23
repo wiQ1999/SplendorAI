@@ -11,6 +11,8 @@ interface Props {
   picks: Picks
   target: Target | null
   active: boolean
+  /** Place of the bot in the queue of the server, if it has to wait. */
+  botPlace: number | null
   /** The previous move, while its tokens and cards are on their way. */
   announcement: string | null
   onMove: (move: string) => void
@@ -24,7 +26,7 @@ interface Props {
 
 /** Tells the current player what to do and confirms the selected move. */
 export function Actions(props: Props) {
-  const { game, catalog, picks, target, active, announcement, tools, plan } = props
+  const { game, catalog, picks, target, active, botPlace, announcement, tools, plan } = props
   const { onMove, onCancel, onPlayAgain } = props
   const current = game.players[game.current_player]
   const isLegal = (move: string) => game.legal_moves.includes(move)
@@ -94,7 +96,7 @@ export function Actions(props: Props) {
       </>
     )
   }
-  if (current.kind !== 'human') return prompt(text.thinking(current.name))
+  if (current.kind !== 'human') return prompt(text.thinking(current.name, botPlace))
   if (game.phase === 'return_tokens') {
     const held = current.tokens.reduce((sum, count) => sum + count, 0)
     return prompt(text.returnTokens(current.name, held - MAX_TOKENS))

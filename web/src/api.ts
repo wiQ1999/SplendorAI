@@ -1,3 +1,5 @@
+import { follow, type TaskServer, type Ticket, type Waiting } from './tasks'
+
 export type BotKind =
   | 'random'
   | 'greedy'
@@ -213,19 +215,35 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, body?: object, method = 'POST'): Promise<T> {
-  const options = body && {
-    method,
-    headers: { 'Content-Type': body instanceof Blob ? body.type : 'application/json' },
-    body: body instanceof Blob ? body : JSON.stringify(body),
-  }
-  const response = await fetch(`/api${path}`, options)
+async function request<T>(
+  path: string,
+  body?: object,
+  method = body ? 'POST' : 'GET',
+): Promise<T> {
+  const options = body
+    ? {
+        method,
+        headers: { 'Content-Type': body instanceof Blob ? body.type : 'application/json' },
+        body: body instanceof Blob ? body : JSON.stringify(body),
+      }
+    : { method }
+  // With a cache, the browser would hold a DELETE until a GET of the same address ends.
+  const response = await fetch(`/api${path}`, { ...options, cache: 'no-store' })
   if (!response.ok) {
     const { detail } = await response.json().catch(() => ({ detail: '' }))
     throw new ApiError(response.status, String(detail))
   }
-  return response.json()
+  return response.status === 204 ? (undefined as T) : response.json()
 }
+
+const tasks: TaskServer = {
+  ask: (id) => request(`/tasks/${id}`),
+  release: (id) => request(`/tasks/${id}`, undefined, 'DELETE'),
+}
+
+/** Puts a long computation in the queue of the server and waits for it. */
+const compute = <T>(path: string, body: object, waiting: Waiting) =>
+  follow(request<Ticket<T>>(path, body), waiting, tasks)
 
 export const api = {
   catalog: () => request<Catalog>('/catalog'),
@@ -245,11 +263,11 @@ export const api = {
       { version: game.version, position },
       'PUT',
     ),
-  hints: (game: GameState) =>
-    request<{ hints: Hint[] }>(`/games/${game.id}/hints`, { version: game.version }),
-  readPhoto: (photo: Blob) => request<PhotoReading>('/photos', photo),
+  hints: (game: GameState, waiting: Waiting) =>
+    compute<{ hints: Hint[] }>(`/games/${game.id}/hints`, { version: game.version }, waiting),
+  readPhoto: (photo: Blob, waiting: Waiting) => compute<PhotoReading>('/photos', photo, waiting),
   mapTable: (photos: PhotoReading[], players: number) =>
     request<TableMap>('/photos/map', { photos, players }),
-  playBot: (game: GameState) =>
-    request<GameState>(`/games/${game.id}/bot-moves`, { version: game.version }),
+  playBot: (game: GameState, waiting: Waiting) =>
+    compute<GameState>(`/games/${game.id}/bot-moves`, { version: game.version }, waiting),
 }
