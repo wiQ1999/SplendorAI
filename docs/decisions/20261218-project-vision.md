@@ -23,7 +23,7 @@ Replaces the original direction (OpenSpiel + AlphaZero only, PySide6 GUI).
 | App | Web, phone-friendly, modern and minimal, original artwork |
 | First version | Play against AI; real-table mode with manual input |
 | Hints | Three best moves; with reasons where the bot can provide them |
-| Hosting | Local computer and home network; public hosting chosen later from results |
+| Hosting | Local computer and home network; public hosting chosen later from results ([draft](20261223-public-hosting.md)) |
 | Photo reading | Free local model, trained mainly on synthetic images; manual correction always available |
 | Strategy output | Written guide, decision tree, statistics and charts |
 | Language | English, with app text ready for translation |
