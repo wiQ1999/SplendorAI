@@ -38,6 +38,10 @@ uv run splendor --lan    # also reachable from phones in the home network
 With `--lan`, anyone in the same network can open the app, so use it only in a network you trust.
 Games are kept in memory and disappear when the server stops.
 
+### Settings
+
+Copy `splendor.example.toml` to `splendor.toml` to change how far bots and hints look ahead, and how many of them are computed at once. More iterations make a bot stronger and slower. The app prints how long every task waited and how long it took, so the numbers can be fitted to the computer. Restart the app after a change.
+
 ### Physical games
 
 Choose *Follow a physical game*, enter the nobles and cards on the table, and mark which player you are. Then record every move as it happens:

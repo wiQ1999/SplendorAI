@@ -33,8 +33,9 @@ The bindings only translate types. The server and the web app never decide what 
 ## Bots
 
 - `Bot::rank` returns all legal moves from best to worst, with a win chance when the bot can estimate one.
-- **MCTS** guesses hidden and upcoming cards anew in every iteration, so its tree describes sequences of moves instead of exact positions. Each player maximizes their own reward. Threads build separate trees whose results are added up.
+- **MCTS** guesses hidden and upcoming cards anew in every iteration, so its tree describes sequences of moves instead of exact positions. Each player maximizes their own reward.
 - **Guided search** (AlphaZero) works the same way, but a network suggests moves and estimates chances instead of random playouts.
+- A search lasts a fixed number of iterations on one thread, so its results can be repeated. A `Stop` ends it early from another thread.
 - Networks run in plain Rust on the processor. They are small, so moving positions to a graphics card would take longer than computing them.
 - Models are `safetensors` files in `models/`. The server offers only bots whose models load, so the app also works without them.
 - **Effects** are facts about what a move changes, such as points or a card that becomes affordable. They are computed from the rules, not from a bot's reasoning, so they work with every bot.
@@ -47,11 +48,23 @@ The approaches, training and tournaments are described in [AI lab](ai-lab.md).
 - `VirtualGame` is played by people and bots. `PhysicalGame` records a real table: revealed cards are entered by hand, opponents' blind reservations stay unknown until bought, and every change can be undone.
 - The client asks for each bot move, which lets it control the pace.
 - Every request carries the version of the position it refers to. A stale one is rejected with 409, and the client reloads the position.
-- Hints come from a 2-second search of the strongest available bot and are given only to the person at the screen, on their turn.
+- Hints come from a search of the strongest available bot and are given only to the person at the screen, on their turn. The game can go on while they are computed.
 - The live plan applies the rules of the [strategy guide](strategy-guide.md) to the current table. The bots crate computes it, every `GameState` carries it for the viewer, and each device decides whether to show it.
 - The board always fits the window: rows of cards take the space that is left, and cards scale their contents with container units. Only the opened history extends below.
 - Elements marked with `data-spot` are the start and end points of the animations of moves.
 - In virtual games, a blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.
+
+## Queue
+
+Bot moves, hints and photos are computed by `tasks.py`, a queue inside the server process. Its threads run at the same time, because the engine and the photo networks work outside of Python's lock.
+
+- The browser gets a ticket and asks about it until the result comes. The server delays each answer by up to a second, so quick results need only one request.
+- A task is cancelled when the position changes, when its last ticket is given back, or when nobody has asked about it for some time.
+- Tasks work on a copy of the game and check the version before they change anything.
+- Numbers of iterations and workers come from `splendor.toml`, read by `settings.py`. `splendor.example.toml` lists the defaults.
+- All games share the loaded models.
+
+The reasons are in [the decision](decisions/20261223-computation-queue.md).
 
 ## Photo reading
 

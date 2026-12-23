@@ -27,7 +27,7 @@ A network exists twice: in `training/src/splendor_training/network.py` and `crat
 | MCTS | Simulates many games with random moves | – |
 | AlphaZero | Search guided by a network | Own games, starting from the imitation network |
 
-The app offers AlphaZero with four lengths of thinking: the network alone, 0.1 s, 1.5 s and 5 s per move.
+The app offers AlphaZero with four lengths of thinking: the network alone, 4,000, 16,000 and 64,000 iterations per move. The numbers can be changed in `splendor.toml`.
 
 ## Networks
 

@@ -52,6 +52,8 @@ cd training; uv run python -m splendor_training.photos.evaluate --photos <folder
 - A network exists in `splendor-bots/src/network.rs` and `splendor_training/network.py`; `record.rs` and `records.py` share a file layout. Change each pair together.
 - `packages/splendor-engine/splendor_engine.pyi` is written by hand; update it with the bindings.
 - Bots receive `Game::view`, never the full state. The server sends clients only what the person at the screen may see.
+- Anything that takes long to compute goes through `splendor_server/tasks.py`, on a copy of the game. A change of the position must cancel its tasks.
+- Settings of a device are in `splendor.toml`; list new ones in `splendor.example.toml` and `settings.py`.
 - Every visible text belongs in `web/src/text.ts`.
 - Types in `web/src/api.ts` mirror `splendor_server/schemas.py`; change both together.
 - Never use `Any` in type annotations — pyright runs in strict mode.
