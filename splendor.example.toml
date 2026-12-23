@@ -8,6 +8,12 @@ workers = "auto"
 # Seconds after which a task is dropped when the browser stops asking about it.
 abandoned_after = 15
 
+# One visitor may create this many games within this many minutes, and has to wait when
+# there are more. A person at the computer with the app is not limited.
+[limits]
+new_games = 10
+minutes = 10
+
 # How many times a search looks ahead. More makes a bot stronger and slower.
 # The app prints how long every task waited and how long it was computed.
 [iterations]

@@ -66,6 +66,12 @@ Bot moves, hints and photos are computed by `tasks.py`, a queue inside the serve
 
 The reasons are in [the decision](decisions/20261223-computation-queue.md).
 
+## Limit of new games
+
+The server keeps the most recently used games, so one visitor could push out the games of others. `visitors.py` therefore allows a number of new games within a period of time, both set in `splendor.toml`. A refused visitor learns when to come back, and games already started are not affected.
+
+Visitors are told apart by address, so people in one home network share the limit. Behind Cloudflare Tunnel the address comes from the `CF-Connecting-IP` header, which is believed only when the request comes from the same computer. Requests from this computer without the header are not limited.
+
 ## Photo reading
 
 - `splendor-photos` finds the parts of the game in a photo with three ONNX networks and knows nothing about rules or sessions.

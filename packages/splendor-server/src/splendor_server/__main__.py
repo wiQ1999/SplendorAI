@@ -31,9 +31,9 @@ def main() -> None:
     address = _lan_address() if lan else "localhost"
     print(f"Open http://{address}:{port}", flush=True)
     host = "0.0.0.0" if lan else "127.0.0.1"
-    uvicorn.run(
-        create_app(settings=settings), host=host, port=port, log_level="warning"
-    )
+    app = create_app(settings=settings)
+    # `visitor_of` recognises visitors, so uvicorn must not replace their addresses.
+    uvicorn.run(app, host=host, port=port, log_level="warning", proxy_headers=False)
 
 
 def _lan_address() -> str:

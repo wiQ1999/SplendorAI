@@ -35,6 +35,7 @@ from splendor_server.session import (
 from splendor_server.settings import Settings
 from splendor_server.tasks import TaskGoneError, TaskQueue
 from splendor_server.virtual import VirtualGame
+from splendor_server.visitors import GameLimit, TooManyGamesError, visitor_of
 
 MAX_GAMES = 100
 WEB_DIR = Path(__file__).parents[4] / "web" / "dist"
@@ -45,6 +46,7 @@ def create_app(web_dir: Path = WEB_DIR, settings: Settings | None = None) -> Fas
     app = FastAPI(title="Splendor AI")
     tasks = TaskQueue(settings.queue.worker_count, settings.queue.abandoned_after)
     services = Services(tasks, settings.iterations)
+    limit = GameLimit(settings.limits.new_games, settings.limits.minutes * 60)
     sessions: OrderedDict[str, GameSession] = OrderedDict()
 
     def find(game_id: str) -> GameSession:
@@ -84,12 +86,19 @@ def create_app(web_dir: Path = WEB_DIR, settings: Settings | None = None) -> Fas
     def on_task_gone(_: HttpRequest, __: Exception) -> JSONResponse:
         return respond(410, "the task was cancelled")
 
+    def on_too_many_games(_: HttpRequest, error: Exception) -> JSONResponse:
+        assert isinstance(error, TooManyGamesError)
+        response = respond(429, str(error))
+        response.headers["Retry-After"] = str(error.seconds)
+        return response
+
     def on_invalid_move(_: HttpRequest, error: Exception) -> JSONResponse:
         return respond(422, str(error))
 
     app.add_exception_handler(StaleVersionError, on_stale_version)
     app.add_exception_handler(WrongTurnError, on_wrong_turn)
     app.add_exception_handler(TaskGoneError, on_task_gone)
+    app.add_exception_handler(TooManyGamesError, on_too_many_games)
     app.add_exception_handler(ValueError, on_invalid_move)
 
     def get_catalog() -> Catalog:
@@ -122,11 +131,13 @@ def create_app(web_dir: Path = WEB_DIR, settings: Settings | None = None) -> Fas
     def map_table(request: MapRequest) -> TableMap:
         return join_photos(request.photos, request.players)
 
-    def create_game(new_game: NewGame) -> GameState:
-        return add(VirtualGame(new_game.seats, services))
+    def create_game(new_game: NewGame, request: HttpRequest) -> GameState:
+        with limit.new_game(visitor_of(request)):
+            return add(VirtualGame(new_game.seats, services))
 
-    def create_table(new_table: NewTable) -> GameState:
-        return add(PhysicalGame(new_table, services))
+    def create_table(new_table: NewTable, request: HttpRequest) -> GameState:
+        with limit.new_game(visitor_of(request)):
+            return add(PhysicalGame(new_table, services))
 
     def get_game(game_id: str) -> GameState:
         return find(game_id).state()

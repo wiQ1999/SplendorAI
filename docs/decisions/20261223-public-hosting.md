@@ -26,10 +26,9 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 
 ## Before publishing
 
-1. Limit how many games one visitor can create. The server keeps the 100 most recently used, so a script could push out the games of others.
-2. Build the app on the device, measure bots and photos, and set the budgets.
-3. Start the server and the tunnel automatically with the system.
-4. Clean the repository. Rewriting the history needs a force push and separate consent.
+1. Build the app on the device, measure bots and photos, and set the budgets.
+2. Start the server and the tunnel automatically with the system.
+3. Clean the repository. Rewriting the history needs a force push and separate consent.
 
 ## Accepted limits
 

@@ -3,6 +3,8 @@ from pathlib import Path
 import pytest
 from splendor_server.settings import (
     SETTINGS_FILE,
+    GameLimits,
+    Iterations,
     QueueSettings,
     Settings,
     SettingsError,
@@ -28,9 +30,8 @@ def test_example_lists_every_default(tmp_path: Path) -> None:
     settings = load_settings(example)
     assert settings == Settings()
     assert settings.queue.model_fields_set == set(QueueSettings.model_fields)
-    assert settings.iterations.model_fields_set == set(
-        type(settings.iterations).model_fields
-    )
+    assert settings.iterations.model_fields_set == set(Iterations.model_fields)
+    assert settings.limits.model_fields_set == set(GameLimits.model_fields)
 
 
 def test_number_of_workers_follows_the_processors(
@@ -49,6 +50,7 @@ def test_number_of_workers_follows_the_processors(
         ("[iterations]\nhint = 5", "iterations.hint"),
         ("[queue]\nworkers = 'many'", "queue.workers"),
         ("[queue]\nabandoned_after = 1", "queue.abandoned_after"),
+        ("[limits]\nminutes = 0", "limits.minutes"),
         ("[queue", "table declaration"),
     ],
 )

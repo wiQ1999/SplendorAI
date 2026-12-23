@@ -34,9 +34,17 @@ class Iterations(BaseModel, extra="forbid", frozen=True):
     hints: Count = 16_000
 
 
+class GameLimits(BaseModel, extra="forbid", frozen=True):
+    """How many games one visitor may create within a period of time."""
+
+    new_games: Count = 10
+    minutes: Annotated[float, Field(gt=0)] = 10
+
+
 class Settings(BaseModel, extra="forbid", frozen=True):
     queue: QueueSettings = QueueSettings()
     iterations: Iterations = Iterations()
+    limits: GameLimits = GameLimits()
 
 
 class SettingsError(Exception):
