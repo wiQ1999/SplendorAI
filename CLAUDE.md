@@ -17,6 +17,7 @@ For general project info see README.md.
 | `packages/splendor-engine` | Python bindings for the engine and bots, no game logic |
 | `packages/splendor-server` | FastAPI server: game sessions, bot turns, serves the web app |
 | `web` | React + TypeScript app |
+| `Dockerfile`, `deploy` | Running the app in a container, and a script that checks a running app |
 
 ## Essential commands
 
@@ -37,6 +38,7 @@ npm --prefix web install                   # install web dependencies
 npm --prefix web run build                 # build the web app served by the server
 npm --prefix web test                      # web tests; also: run lint
 uv run splendor                            # start the app, add --lan for other devices
+uv run python deploy/check.py http://localhost:8000   # check and measure a running app
 cargo build --release -p splendor-lab      # needed before training and its tests
 cd training; uv run pytest                 # training tests; also: ruff, pyright
 cd training; uv run train <method>         # trees, imitation, ppo or alphazero
@@ -75,4 +77,5 @@ Read these before working on the relevant area:
 | `docs/ai-lab.md` | Training, comparing or adding bots |
 | `docs/strategy-guide.md` | Changing the advice in the app; update both together |
 | `docs/photo-reading.md` | Training or measuring photo reading |
+| `docs/raspberry-pi.md` | Changing how the app is built or run on the device |
 | `docs/decisions/20261218-project-vision.md` | Starting a new stage or choosing technology |

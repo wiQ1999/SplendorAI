@@ -16,6 +16,8 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 |---|---|
 | Server | Raspberry Pi 5 with 8 GB of memory, shared with other small services |
 | Architecture | Unchanged; computation goes through [one queue](20261223-computation-queue.md) |
+| Running | One container per service, each with its own folder in `/srv`; see [the guide](../raspberry-pi.md) |
+| First step | Only the home network, until the device is measured |
 | Name | Splendor AI |
 | Repository | Public. The rulebook of the publisher is removed from the files and from the git history |
 
@@ -27,7 +29,8 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 ## Before publishing
 
 1. Build the app on the device, measure bots and photos, and set the budgets.
-2. Start the server and the tunnel automatically with the system.
+2. Let the settings name the address of the tunnel. The app believes the header with the visitor's address only from its own computer, and in a container the tunnel has another address. Without this all visitors would share one limit of new games.
+3. Add the tunnel as a separate service that starts with the system.
 
 ## Accepted limits
 
