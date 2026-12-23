@@ -1,0 +1,29 @@
+# Copy this file to the folder of the service, next to `source` and `splendor.toml`.
+# docs/raspberry-pi.md describes the whole setup.
+services:
+  splendor:
+    build: ./source
+    image: splendor
+    restart: unless-stopped
+    ports:
+      # IPv4 only: the router keeps it inside the home network.
+      - "0.0.0.0:8000:8000"
+    volumes:
+      - type: bind
+        source: ./splendor.toml
+        target: /app/splendor.toml
+        read_only: true
+        bind:
+          create_host_path: false
+    # Other services on the device go first when the processor is busy.
+    cpu_shares: 512
+    mem_limit: 2g
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/catalog', timeout=4)"]
+      interval: 1m
+      timeout: 5s
+      start_period: 30s

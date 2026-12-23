@@ -1,0 +1,16 @@
+# Only what the Dockerfile copies.
+*
+!.cargo
+!Cargo.toml
+!Cargo.lock
+!pyproject.toml
+!uv.lock
+!crates
+!packages
+!models
+!web
+web/node_modules
+web/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
