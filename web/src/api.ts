@@ -207,11 +207,14 @@ export interface GameState {
 export class ApiError extends Error {
   readonly status: number
   readonly detail: string
+  /** Seconds after which the request may succeed, if the server knows. */
+  readonly wait: number
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, wait = 0) {
     super(`request failed with status ${status}: ${detail}`)
     this.status = status
     this.detail = detail
+    this.wait = wait
   }
 }
 
@@ -231,7 +234,8 @@ async function request<T>(
   const response = await fetch(`/api${path}`, { ...options, cache: 'no-store' })
   if (!response.ok) {
     const { detail } = await response.json().catch(() => ({ detail: '' }))
-    throw new ApiError(response.status, String(detail))
+    const wait = Number(response.headers.get('Retry-After') ?? 0)
+    throw new ApiError(response.status, String(detail), wait)
   }
   return response.status === 204 ? (undefined as T) : response.json()
 }

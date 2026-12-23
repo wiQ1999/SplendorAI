@@ -6,7 +6,7 @@ import { SetupScreen } from './components/SetupScreen'
 import { StrategyScreen } from './components/StrategyScreen'
 import { type Table, TableEditor } from './components/TableEditor'
 import { emptyPosition } from './position'
-import { text } from './text'
+import { startError, text } from './text'
 
 const RULES = 'rules'
 const STRATEGY = 'strategy'
@@ -73,8 +73,9 @@ export function App() {
     setError(null)
     try {
       enter(await api.createGame(seats))
-    } catch {
-      setError(text.connectionLost)
+    } catch (reason) {
+      const isLimited = reason instanceof ApiError && reason.status === 429
+      setError(isLimited ? startError(reason) : text.connectionLost)
     }
   }
 

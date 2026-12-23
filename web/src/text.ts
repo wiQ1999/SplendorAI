@@ -1,14 +1,15 @@
-import type {
-  Card,
-  Catalog,
-  CoveredCard,
-  Effect,
-  GameState,
-  Hint,
-  LogEntry,
-  MapPart,
-  Plan,
-  SeatKind,
+import {
+  ApiError,
+  type Card,
+  type Catalog,
+  type CoveredCard,
+  type Effect,
+  type GameState,
+  type Hint,
+  type LogEntry,
+  type MapPart,
+  type Plan,
+  type SeatKind,
 } from './api'
 import { LETTERS } from './gems'
 import type { Mistake } from './mistakes'
@@ -108,6 +109,8 @@ const english = {
     unearned_noble: 'A player has a noble without the cards it requires.',
   } as Record<string, string>,
   otherPositionError: 'This position is not possible.',
+  tooManyGames: (minutes: number) =>
+    `You have started many games in a short time. You can start another one in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
 
   suggest: 'Suggest moves',
   level: (tier: number) => `Level ${tier}, costs`,
@@ -604,6 +607,13 @@ export function describeResult(game: GameState): string {
 
 export function positionError(code: string): string {
   return text.positionErrors[code] ?? text.otherPositionError
+}
+
+/** Why a game or a table could not be started. */
+export function startError(reason: unknown): string {
+  if (!(reason instanceof ApiError)) return text.connectionLost
+  if (reason.status === 429) return text.tooManyGames(Math.max(1, Math.ceil(reason.wait / 60)))
+  return positionError(reason.detail)
 }
 
 export function describeMistake(

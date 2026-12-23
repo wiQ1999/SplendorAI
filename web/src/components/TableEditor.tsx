@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ApiError, type Catalog, type PlayerPosition, type Position } from '../api'
+import { type Catalog, type PlayerPosition, type Position } from '../api'
 import {
   bankOf,
   freeCards,
@@ -9,7 +9,7 @@ import {
   withPlayerCount,
 } from '../position'
 import { type BankDifference, bankDifferences, bankIn, withMap } from '../photo'
-import { positionError, text, tokenName } from '../text'
+import { startError, text, tokenName } from '../text'
 import { CardPicker } from './CardPicker'
 import { CardView, NobleView } from './CardView'
 import { PlayerEditor } from './PlayerEditor'
@@ -99,7 +99,7 @@ export function TableEditor({ catalog, initial, correcting, onSubmit, onCancel }
     try {
       await onSubmit({ ...table, names: names.slice(0, count) })
     } catch (reason) {
-      setError(reason instanceof ApiError ? positionError(reason.detail) : text.connectionLost)
+      setError(startError(reason))
       setSending(false)
     }
   }
