@@ -180,6 +180,13 @@ const english = {
   sharedWin: (names: string) => `Shared win: ${names}`,
   stalemate: 'Stalemate: nobody can move',
   winnerScore: (points: string) => `with ${points}`,
+  finale: {
+    win: 'You win!',
+    winNote: (points: string) => `A brilliant game, finished with ${points}.`,
+    loss: 'Not this time',
+    lossNote: (result: string, points: string) => `${result} with ${points}.`,
+    showTable: 'Show the table',
+  },
 
   loading: 'Loading…',
   gameNotFound: 'This game no longer exists.',

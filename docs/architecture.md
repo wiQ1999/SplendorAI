@@ -50,6 +50,7 @@ The approaches, training and tournaments are described in [AI lab](ai-lab.md).
 - Every request carries the version of the position it refers to. A stale one is rejected with 409, and the client reloads the position.
 - Hints come from a search of the strongest available bot and are given only to the person at the screen, on their turn. The game can go on while they are computed.
 - The board always fits the window: rows of cards take the space that is left, and cards scale their contents with container units. Only the opened history extends below.
+- A game that ends on the screen is followed by `Finale`: confetti for a win of any person, a breaking gem for a loss. `particles.ts` draws the pieces on a canvas and `styles.css` animates the rest, so their timing must match. Devices that ask for less motion get a still picture.
 - Elements marked with `data-spot` are the start and end points of the animations of moves.
 - In virtual games, a blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.
 

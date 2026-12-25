@@ -7,7 +7,9 @@ import {
   type Hint,
   type Player,
 } from '../api'
+import { outcomeOf } from '../finale'
 import { type Flight, flightsBetween, heldDuringFlights } from '../flights'
+import { prefersStillness } from '../motion'
 import { isSameTarget, NO_PICKS, picksOf, pickGem, type Target } from '../moves'
 import { positionOf } from '../position'
 import { CancelledError } from '../tasks'
@@ -16,6 +18,7 @@ import { Actions } from './Actions'
 import { Bank } from './Bank'
 import { Board } from './Board'
 import { CardPicker } from './CardPicker'
+import { Finale } from './Finale'
 import { Flights } from './Flights'
 import { HintSheet } from './HintSheet'
 import { History } from './History'
@@ -35,8 +38,6 @@ interface Transfer {
 /** The position changed, or the server dropped a task that nobody asked about. */
 const isOutdated = (reason: unknown) =>
   reason instanceof ApiError && (reason.status === 409 || reason.status === 410)
-
-const prefersStillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function transferBetween(before: GameState, after: GameState): Transfer | null {
   const flights = flightsBetween(before, after)
@@ -72,6 +73,8 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
   const [correcting, setCorrecting] = useState(false)
   /** Reserved card of the current player that is being identified. */
   const [identifying, setIdentifying] = useState<number | null>(null)
+  /** The finished position whose ending needs no showing, such as one that was just opened. */
+  const [endingSeen, setEndingSeen] = useState(game.is_over ? game.version : null)
 
   const humanTurn = !game.is_over && game.players[game.current_player].kind === 'human'
   const active = humanTurn && game.phase === 'action' && !busy
@@ -196,6 +199,7 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
     )
   }
 
+  const outcome = !transfer && game.version !== endingSeen ? outcomeOf(game) : null
   const mayAsk = humanTurn && game.viewer === game.current_player && game.phase !== 'reveal'
   const tools = (
     <>
@@ -329,6 +333,14 @@ export function GameScreen({ game, catalog, onChange, onPlayAgain, onLeave }: Pr
           catalog={catalog}
           onChoose={follow}
           onCancel={() => setHints(null)}
+        />
+      )}
+      {outcome && (
+        <Finale
+          game={game}
+          outcome={outcome}
+          onPlayAgain={onPlayAgain}
+          onClose={() => setEndingSeen(game.version)}
         />
       )}
     </main>
