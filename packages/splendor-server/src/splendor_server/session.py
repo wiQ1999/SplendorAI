@@ -4,19 +4,16 @@ from hashlib import blake2b
 from threading import Lock
 from typing import NamedTuple
 
-from splendor_engine import Game, RankedMove, Stop, effects, plan
+from splendor_engine import Game, RankedMove, Stop, effects
 
 from splendor_server.bots import create_adviser
 from splendor_server.schemas import (
-    CardWorth,
     CoveredCard,
     GameState,
     Hint,
     Hints,
     LogEntry,
     MoveEffect,
-    Plan,
-    PlannedMove,
     PlayerState,
     ReservedCard,
     Seat,
@@ -175,29 +172,6 @@ class GameSession(ABC):
             case _:
                 return None
 
-    def _plan(self, viewer: int) -> Plan:
-        found = plan(self._game, viewer)
-        step, move = found.step, found.move
-        upcoming = None
-        if step is not None and move is not None:
-            card = self._card_named_in(move)
-            upcoming = PlannedMove(step=step, move=move, card=card)
-        return Plan(
-            next=upcoming,
-            wanted=found.wanted,
-            cards=[
-                CardWorth(
-                    card=worth.card,
-                    value=worth.value,
-                    price=worth.price,
-                    turns=worth.turns,
-                    cards=worth.cards,
-                    nobles=worth.nobles,
-                )
-                for worth in found.cards
-            ],
-        )
-
     def _state(self) -> GameState:
         viewer = self._viewer()
         view = self._game.view(NOBODY if viewer is None else viewer)
@@ -243,5 +217,4 @@ class GameSession(ABC):
             can_undo=False,
             reveal_options=[],
             purchase_options=[],
-            plan=None if viewer is None or view.is_over else self._plan(viewer),
         )

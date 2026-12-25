@@ -2,7 +2,7 @@ import random
 from threading import Timer
 
 import pytest
-from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game, Stop, effects, plan
+from splendor_engine import CARDS, MOVES, NOBLES, Bot, Game, Stop, effects
 
 
 def test_constants() -> None:
@@ -117,13 +117,3 @@ def test_search_can_be_stopped_from_another_thread() -> None:
     ranked = Bot.mcts(2**32 - 1, 0, stop).rank(game)
     assert stop.is_requested
     assert len(ranked) == len(game.legal_moves())
-
-
-def test_plan_judges_cards_for_any_player() -> None:
-    game = Game(2, 1)
-    mine = plan(game, 0)
-    assert mine.step == "collect" and mine.move in game.legal_moves()
-    assert len(mine.cards) == 12 and len(mine.wanted) == 2
-    assert plan(game, 1).step is None
-    with pytest.raises(ValueError):
-        plan(game, 2)

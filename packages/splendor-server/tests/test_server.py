@@ -92,18 +92,3 @@ def test_single_human_always_sees_own_hand(client: TestClient) -> None:
     state = post(client, start(client, "human", "greedy"), "reserve 2/deck")
     assert state.current_player == 1
     assert state.players[0].reserved[0].card is not None
-
-
-def test_plan_is_given_to_the_person_at_the_screen(client: TestClient) -> None:
-    state = start(client, "human", "greedy")
-    assert state.plan is not None and state.plan.next is not None
-    assert state.plan.next.move in state.legal_moves
-    on_table = [card for row in state.table for card in row]
-    assert [worth.card for worth in state.plan.cards] == on_table
-    assert set(state.plan.wanted) <= set(on_table)
-
-    # Cards can be judged while others move, but there is no move to suggest.
-    state = post(client, state, "take DSE")
-    assert state.plan is not None and state.plan.next is None
-
-    assert start(client, "greedy", "human", "human").plan is None

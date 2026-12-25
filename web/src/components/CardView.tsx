@@ -1,8 +1,6 @@
 import type { Card, CoveredCard, Noble } from '../api'
 import { GEMS } from '../gems'
-import type { CardNote } from '../livePlan'
 import { describeCard, describeCounts, text } from '../text'
-import { PlanNote } from './LivePlan'
 import { Costs, GemIcon } from './Token'
 
 /** The face of a card without any behavior. A covered one shows its level, not its cost. */
@@ -29,25 +27,21 @@ interface CardProps {
   spot?: string
   selected?: boolean
   affordable?: boolean
-  /** What the live plan says about the card. */
-  note?: CardNote | null
   onSelect?: () => void
 }
 
-export function CardView(props: CardProps) {
-  const { card, label = describeCard(card), spot, selected, affordable, note, onSelect } = props
+export function CardView({ card, label, spot, selected, affordable, onSelect }: CardProps) {
   const classes = ['card', GEMS[card.bonus], affordable && 'affordable'].filter(Boolean).join(' ')
   return (
     <button
       className={classes}
       data-spot={spot}
-      aria-label={note ? text.livePlan.cardLabel(label, note) : label}
+      aria-label={label ?? describeCard(card)}
       aria-pressed={selected ?? false}
       disabled={!onSelect}
       onClick={onSelect}
     >
       <CardFace card={card} />
-      {note && <PlanNote note={note} />}
     </button>
   )
 }

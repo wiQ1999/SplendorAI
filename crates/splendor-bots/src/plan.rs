@@ -86,7 +86,7 @@ impl Bot for Planner {
     fn rank(&mut self, view: &Game) -> Vec<RankedMove> {
         let mut moves = view.legal_moves();
         moves.shuffle(&mut self.rng);
-        let turn = Turn::new(view, view.current_player(), self.left_out);
+        let turn = Turn::new(view, self.left_out);
         let mut rated: Vec<_> = moves.into_iter().map(|mv| (mv, turn.rate(mv))).collect();
         rated.sort_by(|(_, a), (_, b)| b.partial_cmp(a).expect("ratings are numbers"));
         let unrated = |(mv, _)| RankedMove {
@@ -99,7 +99,7 @@ impl Bot for Planner {
 
 /// What a move is good for, from the least to the most urgent purpose.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
-pub enum Purpose {
+enum Purpose {
     Collect,
     Reserve,
     Buy,
@@ -107,60 +107,17 @@ pub enum Purpose {
     Win,
 }
 
-/// The plan applied to one position.
-pub struct Advice {
-    /// What to do now, if it is the player's turn and the plan has an answer.
-    pub step: Option<(Purpose, Move)>,
-    /// The card to collect for, and the next one.
-    pub wanted: ArrayVec<CardId, 2>,
-    /// Cards on the table and own reserved ones.
-    pub cards: Vec<CardWorth>,
-}
-
-/// What a card is worth to a player, and how far away it is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CardWorth {
-    pub card: CardId,
-    pub value: f32,
-    /// Tokens to pay.
-    pub price: u8,
-    /// Turns of collecting before the player can buy the card.
-    pub turns: u8,
-    pub demand: Demand,
-}
-
 /// Who still needs a color.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Demand {
-    pub cards: u8,
-    pub nobles: u8,
-}
-
-/// Advice for the player in `seat`, who may also be waiting for their turn.
-pub fn advise(view: &Game, seat: usize) -> Advice {
-    let turn = Turn::new(view, seat, None);
-    let mut best: (Option<Purpose>, f32) = (None, 0.0);
-    let mut step = None;
-    let moves = view.legal_moves();
-    for &mv in moves.iter().filter(|_| seat == view.current_player()) {
-        let rating = turn.rate(mv);
-        if rating.0.is_some() && (step.is_none() || rating > best) {
-            best = rating;
-            step = rating.0.map(|purpose| (purpose, mv));
-        }
-    }
-    Advice {
-        step,
-        cards: turn.in_reach().map(|id| turn.describe(id)).collect(),
-        wanted: turn.wanted,
-    }
+#[derive(Clone, Copy, Default)]
+struct Demand {
+    cards: u8,
+    nobles: u8,
 }
 
 /// What a player has to consider in one turn.
 struct Turn<'a> {
     view: &'a Game,
     left_out: Option<Step>,
-    seat: usize,
     me: &'a Player,
     /// Demand for each color.
     demand: [Demand; 5],
@@ -171,12 +128,11 @@ struct Turn<'a> {
 }
 
 impl<'a> Turn<'a> {
-    fn new(view: &'a Game, seat: usize, left_out: Option<Step>) -> Self {
+    fn new(view: &'a Game, left_out: Option<Step>) -> Self {
         let mut turn = Turn {
             view,
             left_out,
-            seat,
-            me: &view.players()[seat],
+            me: &view.players()[view.current_player()],
             demand: [Demand::default(); 5],
             wanted: ArrayVec::new(),
             threats: Vec::new(),
@@ -294,17 +250,6 @@ impl<'a> Turn<'a> {
         demand
     }
 
-    fn describe(&self, id: CardId) -> CardWorth {
-        let card = id.card();
-        CardWorth {
-            card: id,
-            value: self.worth(card),
-            price: self.price(card),
-            turns: self.turns(&missing_gems(self.me, card)),
-            demand: self.demand[card.bonus as usize],
-        }
-    }
-
     fn price(&self, card: &Card) -> u8 {
         self.me.discounted_cost(card).iter().sum()
     }
@@ -393,7 +338,8 @@ impl<'a> Turn<'a> {
 
     fn opponents(&self) -> impl Iterator<Item = &Player> {
         let players = self.view.players().iter().enumerate();
-        let others = players.filter(|&(seat, _)| seat != self.seat);
+        let me = self.view.current_player();
+        let others = players.filter(move |&(seat, _)| seat != me);
         others.map(|(_, player)| player)
     }
 

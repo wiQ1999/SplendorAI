@@ -1,6 +1,5 @@
-import type { Catalog, Plan, Player } from '../api'
+import type { Catalog, Player } from '../api'
 import { GEMS, LETTERS, TOKENS } from '../gems'
-import { noteOn } from '../livePlan'
 import { isSameTarget, type Target } from '../moves'
 import { text, tokenName } from '../text'
 import { CardView } from './CardView'
@@ -19,8 +18,6 @@ interface Props {
   /** Moves this player may make right now from the screen. */
   legalMoves: string[]
   target: Target | null
-  /** The live plan of this player, when it is turned on. */
-  plan: Plan | null
   /** Whether an unknown reserved card can be bought once it is identified. */
   canIdentify: (index: number) => boolean
   onIdentify: (index: number) => void
@@ -31,7 +28,7 @@ interface Props {
 /** Identical for every player: owned cards above, tokens below, reserved cards beside. */
 export function PlayerPanel(props: Props) {
   const { seat, player, catalog, current, moving, winner, legalMoves, target, onTarget, onMove } = props
-  const { plan, canIdentify, onIdentify } = props
+  const { canIdentify, onIdentify } = props
   const classes = ['player', current && 'current', moving && 'moving', winner && 'winner']
     .filter(Boolean)
     .join(' ')
@@ -123,7 +120,6 @@ export function PlayerPanel(props: Props) {
               spot={spot}
               selected={isSameTarget(target, card)}
               affordable={legalMoves.includes(`buy ${place}`)}
-              note={noteOn(plan, reserved.card)}
               onSelect={() => onTarget(card)}
             />
           )

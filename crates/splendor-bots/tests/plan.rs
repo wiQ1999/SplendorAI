@@ -1,4 +1,4 @@
-use splendor_bots::{BotSpec, Demand, Purpose, advise, choose};
+use splendor_bots::{BotSpec, choose};
 use splendor_engine::{CardId, Game, NobleId, PlayerPosition, Position, Tokens};
 
 /// Cards with 13 points in total, none of them on the table below.
@@ -76,36 +76,8 @@ fn counts_the_points_of_a_noble() {
     // 12 points, and one diamond card is missing for the first noble. Cards 0 and 3 are free.
     let almost = || player([0; 6], &[4, 44, 9, 12, 47, 64, 65, 36]);
     let nothing = || player([0; 6], &[]);
-    let (purpose, mv) = advise(&table(almost(), nothing()), 0).step.unwrap();
-    assert_eq!(purpose, Purpose::Win);
-    assert!(mv.to_string().starts_with("buy 1/"));
-    let (purpose, _) = advise(&table(nothing(), almost()), 0).step.unwrap();
-    assert_eq!(purpose, Purpose::Block);
-}
-
-#[test]
-fn explains_what_cards_are_worth() {
-    let me = player([0, 2, 0, 0, 0, 0], &[4]);
-    let game = table(me, player([0; 6], &[]));
-    let advice = advise(&game, 0);
-    let first = advice.cards.iter().find(|found| found.card == card(0));
-    let first = first.unwrap();
-    assert_eq!((first.price, first.turns), (3, 1));
-    // Two nobles and some cards need diamonds, and one diamond card is already there.
-    let Demand { cards, nobles } = first.demand;
-    assert_eq!(nobles, 2);
-    assert_eq!(first.value, 1.0 + 0.5 * f32::from(cards) + 4.0 - 1.0);
-    let (purpose, mv) = advice.step.unwrap();
-    assert_eq!(purpose, Purpose::Collect);
-    assert!(mv.to_string().starts_with("take"));
-}
-
-#[test]
-fn a_waiting_player_gets_no_move() {
-    let game = table(player([0; 6], &[]), player([0, 3, 0, 0, 0, 0], &[]));
-    let advice = advise(&game, 1);
-    assert!(advice.step.is_none());
-    assert_eq!(advice.wanted.len(), 2);
-    let affordable = advice.cards.iter().find(|found| found.turns == 0);
-    assert_eq!(affordable.unwrap().card, card(0));
+    let winning = move_of("plan", almost(), nothing());
+    assert!(winning.starts_with("buy 1/"), "{winning}");
+    let blocking = move_of("plan", nothing(), almost());
+    assert!(blocking.starts_with("reserve 1/"), "{blocking}");
 }

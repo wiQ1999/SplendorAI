@@ -150,33 +150,6 @@ export interface LogEntry {
   noble: number | null
 }
 
-/** What a card is worth to the viewer, by the rules of the strategy guide. */
-export interface CardWorth {
-  card: number
-  value: number
-  /** Tokens to pay. */
-  price: number
-  /** Turns of collecting before the viewer can buy it. */
-  turns: number
-  /** Cards within reach that still need its color. */
-  cards: number
-  /** Nobles that still need its color. */
-  nobles: number
-}
-
-/** What the simple plan from the strategy guide tells the viewer. */
-export interface Plan {
-  /** Present only on the viewer's turn. */
-  next: {
-    step: 'win' | 'block' | 'buy' | 'reserve' | 'collect'
-    move: string
-    card: number | null
-  } | null
-  /** The card to collect for, and the next one. */
-  wanted: number[]
-  cards: CardWorth[]
-}
-
 export interface GameState {
   id: string
   /** Played on a real table and only recorded here. */
@@ -200,8 +173,6 @@ export interface GameState {
   reveal_options: number[]
   /** For each reserved card of the current player: what it could be, if unknown. */
   purchase_options: number[][]
-  /** Present while the game lasts and somebody is the viewer. */
-  plan: Plan | null
 }
 
 export class ApiError extends Error {

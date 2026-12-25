@@ -49,7 +49,6 @@ The approaches, training and tournaments are described in [AI lab](ai-lab.md).
 - The client asks for each bot move, which lets it control the pace.
 - Every request carries the version of the position it refers to. A stale one is rejected with 409, and the client reloads the position.
 - Hints come from a search of the strongest available bot and are given only to the person at the screen, on their turn. The game can go on while they are computed.
-- The live plan applies the rules of the [strategy guide](strategy-guide.md) to the current table. The bots crate computes it, every `GameState` carries it for the viewer, and each device decides whether to show it.
 - The board always fits the window: rows of cards take the space that is left, and cards scale their contents with container units. Only the opened history extends below.
 - Elements marked with `data-spot` are the start and end points of the animations of moves.
 - In virtual games, a blind reservation is sent only when its owner is at the screen: the only human, or the human whose turn it is.

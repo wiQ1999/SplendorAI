@@ -32,7 +32,6 @@ type Corners = Annotated[list[tuple[float, float]], Field(min_length=4, max_leng
 type EffectKind = Literal[
     "finishes", "points", "noble", "noble_progress", "unlocks", "denies"
 ]
-type PlanStep = Literal["win", "block", "buy", "reserve", "collect"]
 
 
 class Seat(BaseModel):
@@ -229,37 +228,6 @@ class Ticket(BaseModel):
     result: TaskResult | None
 
 
-class CardWorth(BaseModel):
-    """What a card is worth to the viewer, by the rules of the strategy guide."""
-
-    card: int
-    value: float
-    price: int
-    """Tokens to pay."""
-    turns: int
-    """Turns of collecting before the viewer can buy it."""
-    cards: int
-    """Cards within reach that still need its color."""
-    nobles: int
-    """Nobles that still need its color."""
-
-
-class PlannedMove(BaseModel):
-    step: PlanStep
-    move: str
-    card: int | None
-
-
-class Plan(BaseModel):
-    """What the simple plan from the strategy guide tells the viewer."""
-
-    next: PlannedMove | None
-    """Present only on the viewer's turn."""
-    wanted: list[int]
-    """The card to collect for, and the next one."""
-    cards: list[CardWorth]
-
-
 class GameState(BaseModel):
     id: str
     physical: bool
@@ -285,5 +253,3 @@ class GameState(BaseModel):
     """Cards that could be the one waiting to be revealed."""
     purchase_options: list[list[int]]
     """For each reserved card of the current player: what it could be, if unknown."""
-    plan: Plan | None
-    """Present while the game lasts and somebody is the viewer."""

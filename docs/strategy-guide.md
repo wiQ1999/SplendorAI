@@ -6,7 +6,7 @@ Everything here was measured in games between bots, so it does not prove that th
 
 ## Your plan for every turn
 
-Go through the list from the top and do the first thing that is possible. To see the plan for your own table, turn on *Live plan* during a game: every card then shows its profit and how many turns away it is, and the card to collect for is marked.
+Go through the list from the top and do the first thing that is possible.
 
 1. **Win.** Buy the card that brings you to 15 points. Remember the 3 points of a noble.
 2. **Stop an opponent who is about to win.** If an opponent can reach 15 points with a card from the table, buy or reserve that card.
