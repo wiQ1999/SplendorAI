@@ -3,7 +3,6 @@ import { SHAPES } from './gems'
 /** Brighter than the gems on the table, because they fly over a dark background. */
 const CONFETTI = ['#f4f8ff', '#4c93ff', '#23c47a', '#ff4d61', '#ffc933', '#ff9d2e', '#c98bff']
 const RUBY = ['#ff8a94', '#ef4557', '#c2303c', '#94202c', '#6d1721']
-const ASH = ['#8d989f', '#6f7a82', '#a9b3b8']
 
 const GRAVITY = 900
 /** The longest step of the simulation, so a hidden tab does not make pieces jump. */
@@ -16,7 +15,7 @@ interface Particle {
   speedY: number
   size: number
   color: string
-  shape: 'paper' | 'ribbon' | 'gem' | 'shard' | 'dust'
+  shape: 'paper' | 'ribbon' | 'gem' | 'shard'
   /** Outline of a gem or a shard, one unit wide. */
   path?: Path2D
   angle: number
@@ -142,52 +141,22 @@ function shard(x: number, y: number, speedX: number, speedY: number, colors: str
   }
 }
 
-function ash(x: number, y: number): Particle {
-  return {
-    x,
-    y,
-    speedX: between(-18, 18),
-    speedY: between(25, 70),
-    shape: 'dust',
-    size: between(2, 5),
-    color: oneOf(ASH),
-    angle: 0,
-    spin: 0,
-    flip: between(0, 2 * Math.PI),
-    flipSpeed: between(1, 2.5),
-    weight: 0.02,
-    drag: 0.3,
-    age: 0,
-    life: 14,
-    settles: false,
-  }
-}
-
 /** When the gem of a lost game breaks, in seconds. The styles use the same moment. */
 const BREAK = 1.25
-const ASH_END = 7
 
-/** Splinters of a gem that breaks at a given place, under slowly falling ash. */
+/** Splinters of a gem that breaks at a given place. */
 export function shatter(center: () => { x: number; y: number }): Emitter {
   return (from, to, screen) => {
-    const amount = density(screen)
-    const pieces: Particle[] = []
-    if (isWithin(BREAK, from, to)) {
-      const { x, y } = center()
-      const splinter = () => {
-        const direction = between(0, 2 * Math.PI)
-        const speed = between(120, 620)
-        const speedX = Math.cos(direction) * speed
-        const speedY = Math.sin(direction) * speed - 220
-        return shard(x + between(-30, 30), y + between(-26, 26), speedX, speedY, RUBY)
-      }
-      pieces.push(...many(Math.round(110 * amount), splinter))
+    if (!isWithin(BREAK, from, to)) return []
+    const { x, y } = center()
+    const splinter = () => {
+      const direction = between(0, 2 * Math.PI)
+      const speed = between(120, 620)
+      const speedX = Math.cos(direction) * speed
+      const speedY = Math.sin(direction) * speed - 220
+      return shard(x + between(-30, 30), y + between(-26, 26), speedX, speedY, RUBY)
     }
-    if (from > BREAK && from < ASH_END) {
-      const flake = () => ash(between(0, screen.width), -10)
-      pieces.push(...many(flow(32 * amount, to - from), flake))
-    }
-    return pieces
+    return many(Math.round(110 * density(screen)), splinter)
   }
 }
 
@@ -223,12 +192,6 @@ function draw(context: CanvasRenderingContext2D, piece: Particle) {
   context.rotate(piece.angle)
   context.fillStyle = piece.color
   switch (piece.shape) {
-    case 'dust':
-      context.globalAlpha *= 0.55 + 0.25 * facing
-      context.beginPath()
-      context.arc(0, 0, size / 2, 0, 2 * Math.PI)
-      context.fill()
-      break
     case 'ribbon':
       context.strokeStyle = piece.color
       context.lineWidth = size * 0.28
@@ -297,4 +260,4 @@ export function playParticles(canvas: HTMLCanvasElement, emit: Emitter, duration
 }
 
 /** Seconds during which new pieces can appear. */
-export const EMISSION = { win: SHOWER_END, loss: ASH_END }
+export const EMISSION = { win: SHOWER_END, loss: BREAK + 0.1 }
