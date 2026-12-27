@@ -2,7 +2,7 @@
 
 ID: 20261223-public-hosting · Status: szkic
 
-Settles the hosting left open in [the project vision](20261218-project-vision.md). It stays a draft until the domain is chosen.
+Settles the hosting left open in [the project vision](20261218-project-vision.md). It stays a draft until the app is public.
 
 ## Needs
 
@@ -22,10 +22,10 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 | Name | Splendor AI |
 | Repository | Public. The rulebook of the publisher is removed from the files and from the git history |
 
-## Proposed
+## Access
 
-- **Access:** Cloudflare Tunnel. The device connects to Cloudflare by itself, so no port of the home network is opened.
-- **Address:** a subdomain of one own domain, which serves other projects too. One level only, because the free certificate does not cover deeper ones.
+- **Way in:** Cloudflare Tunnel. The device connects to Cloudflare by itself, so no port of the home network is opened.
+- **Address:** `splendor.solidcodews.net`, a subdomain of one own domain, which serves other projects too. One level only, because the free certificate does not cover deeper ones.
 
 ## Measured on the device
 
@@ -46,8 +46,7 @@ A minute of full load kept the processor at 78 °C without slowing it down, with
 ## Before publishing
 
 1. Measure photos of a real table.
-2. Let the settings name the address of the tunnel. The app believes the header with the visitor's address only from its own computer, and in a container the tunnel has another address. Without this all visitors would share one limit of new games.
-3. Add the tunnel as a separate service that starts with the system.
+2. Start the tunnel and connect the app to it, as described in [the guide](../raspberry-pi.md#cloudflare-tunnel).
 
 ## After publishing
 

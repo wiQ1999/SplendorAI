@@ -239,8 +239,32 @@ To add a service, create its folder in `/srv`, give it a free port and add it to
 
 - A port published in `compose.yaml` is open in the home network, even if a firewall such as `ufw` blocks it, because [Docker bypasses it](https://docs.docker.com/engine/network/packet-filtering-firewalls/). Use `127.0.0.1:<port>:<port>` for services needed only on the device.
 - Write addresses as `0.0.0.0:<port>:<port>`. Without `0.0.0.0` the port also opens on IPv6, where devices can have public addresses and only the router's firewall protects them.
-- Services for the Internet will go through Cloudflare Tunnel, as a separate service in `/srv/tunnel`. It connects from inside, so no port of the router is opened. A Docker network shared by the tunnel and the public services keeps the private ones out of its reach.
-- Splendor AI needs a change before that; see [the plan](decisions/20261223-public-hosting.md).
+
+### Cloudflare Tunnel
+
+Services for the Internet go through Cloudflare Tunnel, a separate service in `/srv/tunnel`. It connects from inside, so no port of the router is opened. You need a domain in Cloudflare.
+
+1. **Pi:** create the network shared by the tunnel and the public services. Do not add private services to it. Docker gives other containers addresses from the second half, so that `172.30.0.2` stays free for the tunnel.
+
+   ```bash
+   docker network create --subnet 172.30.0.0/24 --ip-range 172.30.0.128/25 tunnel
+   mkdir -p /srv/tunnel && cd /srv/tunnel
+   cp /srv/splendor/source/deploy/tunnel/compose.yaml .
+   install -m 600 /dev/null .env
+   ```
+
+2. In the Cloudflare dashboard, create a tunnel in *Networking → Tunnels*. Copy only the token from the command it shows, the long text that starts with `eyJ`. **Pi:** open the file with `nano /srv/tunnel/.env` and write `TUNNEL_TOKEN=<token>`.
+3. **Pi:** start the tunnel. After a minute `docker compose ps` must say `healthy`. Nothing is public yet.
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. **Pi:** let the tunnel reach Splendor AI. In `/srv/splendor/compose.yaml` uncomment the lines about the tunnel. In `/srv/splendor/splendor.toml` set `tunnel = "172.30.0.2"` under `[limits]`, otherwise all visitors share one limit of new games. Then run `docker compose up -d --force-recreate` in `/srv/splendor`.
+5. In the dashboard, add a published application to the tunnel: the subdomain, the domain, and `http://splendor:8000` as the service. **From now on anybody can open the app.**
+6. With Wi-Fi off, open the address on the phone and start a game. Then finish [the plan](decisions/20261223-public-hosting.md).
+
+To close the app to the Internet, delete its published application, or run `docker compose down` in `/srv/tunnel` to close everything.
 
 ## Problems
 

@@ -1,0 +1,27 @@
+# Copy this file to /srv/tunnel. docs/raspberry-pi.md describes the whole setup.
+services:
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    # Holds TUNNEL_TOKEN. Whoever knows it can receive the traffic of the services.
+    env_file: .env
+    environment:
+      TUNNEL_METRICS: 127.0.0.1:20241
+    networks:
+      tunnel:
+        # Services believe the header with the visitor's address only from here.
+        ipv4_address: 172.30.0.2
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 1m
+      timeout: 5s
+      start_period: 30s
+
+networks:
+  tunnel:
+    external: true
