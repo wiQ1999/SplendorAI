@@ -1,6 +1,6 @@
 # Splendor AI on a Raspberry Pi
 
-Sets up a new Raspberry Pi 5 and runs the app on it, for the home network only. The folders and containers are arranged so that other services can be added later, also ones open to the Internet.
+Sets up a new Raspberry Pi 5 and runs the app on it, first for the home network and then, if you want, [for the Internet](#cloudflare-tunnel). The folders and containers are arranged so that other services can be added later.
 
 **Laptop** marks commands for PowerShell on the laptop, **Pi** those for the device. The guide calls the device `homeserver` and its user `admin`; use your own names.
 
@@ -262,7 +262,7 @@ Services for the Internet go through Cloudflare Tunnel, a separate service in `/
 
 4. **Pi:** let the tunnel reach Splendor AI. In `/srv/splendor/compose.yaml` uncomment the lines about the tunnel. In `/srv/splendor/splendor.toml` set `tunnel = "172.30.0.2"` under `[limits]`, otherwise all visitors share one limit of new games. Then run `docker compose up -d --force-recreate` in `/srv/splendor`.
 5. In the dashboard, add a published application to the tunnel: the subdomain, the domain, and `http://splendor:8000` as the service. **From now on anybody can open the app.**
-6. With Wi-Fi off, open the address on the phone and start a game. Then finish [the plan](decisions/20261223-public-hosting.md).
+6. With Wi-Fi off, open the address on the phone and start a game.
 
 To close the app to the Internet, delete its published application, or run `docker compose down` in `/srv/tunnel` to close everything.
 

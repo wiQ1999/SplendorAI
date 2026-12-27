@@ -1,8 +1,8 @@
 # Public hosting on a Raspberry Pi
 
-ID: 20261223-public-hosting · Status: szkic
+ID: 20261223-public-hosting · Status: przyjęte
 
-Settles the hosting left open in [the project vision](20261218-project-vision.md). It stays a draft until the app is public.
+Settles the hosting left open in [the project vision](20261218-project-vision.md). The app has been public since 2026-12-27.
 
 ## Needs
 
@@ -17,15 +17,15 @@ Settles the hosting left open in [the project vision](20261218-project-vision.md
 | Server | Raspberry Pi 5 with 8 GB of memory, shared with other small services |
 | Architecture | Unchanged; computation goes through [one queue](20261223-computation-queue.md) |
 | Running | One container per service, each with its own folder in `/srv`; see [the guide](../raspberry-pi.md) |
-| First step | Only the home network |
-| Budgets | The defaults of `splendor.example.toml`; the device is fast enough for them |
+| Budgets | The defaults of `splendor.example.toml`, but 64,000 iterations for hints; the device is fast enough for them |
 | Name | Splendor AI |
 | Repository | Public. The rulebook of the publisher is removed from the files and from the git history |
 
 ## Access
 
 - **Way in:** Cloudflare Tunnel. The device connects to Cloudflare by itself, so no port of the home network is opened.
-- **Address:** `splendor.solidcodews.net`, a subdomain of one own domain, which serves other projects too. One level only, because the free certificate does not cover deeper ones.
+- **Address:** <https://splendor.solidcodews.net>, a subdomain of one own domain, which serves other projects too. One level only, because the free certificate does not cover deeper ones.
+- **Who may enter:** everybody, without signing in. One visitor may create a limited number of games; see [the architecture](../architecture.md#limit-of-new-games).
 
 ## Measured on the device
 
@@ -43,18 +43,11 @@ Raspberry Pi 5 with a fan in the case and a microSD card, default budgets, 2026-
 
 A minute of full load kept the processor at 78 °C without slowing it down, with the fan near its full speed. The app used about 0.5 GB of memory. A 12-megapixel image without any game components took 3.4 s, together with loading the networks.
 
-## Before publishing
+On 2026-12-27 bots were as fast through the public address as in the home network. Hints with 64,000 iterations took 3.5 s.
 
-1. Measure photos of a real table.
-2. Start the tunnel and connect the app to it, as described in [the guide](../raspberry-pi.md#cloudflare-tunnel).
+## Left to do
 
-## After publishing
-
-Make `sudo` on the device ask for the password again. The question is turned off for the time of the setup:
-
-```bash
-sudo raspi-config nonint do_sudo_pass 0
-```
+Measure photos of a real table on the device.
 
 ## Accepted limits
 
