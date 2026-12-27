@@ -2,10 +2,11 @@
 
 import os
 import tomllib
+from ipaddress import IPv4Address
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, IPvAnyAddress, ValidationError
 
 SETTINGS_FILE = Path(__file__).parents[4] / "splendor.toml"
 
@@ -39,6 +40,8 @@ class GameLimits(BaseModel, extra="forbid", frozen=True):
 
     new_games: Count = 10
     minutes: Annotated[float, Field(gt=0)] = 10
+    tunnel: IPvAnyAddress = IPv4Address("127.0.0.1")
+    """Cloudflare Tunnel, trusted to name the visitors who come through it."""
 
 
 class Settings(BaseModel, extra="forbid", frozen=True):

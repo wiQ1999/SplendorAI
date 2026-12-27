@@ -13,6 +13,9 @@ abandoned_after = 15
 [limits]
 new_games = 10
 minutes = 10
+# The address of Cloudflare Tunnel, which tells the app who the visitors are. Change it
+# only when the tunnel runs in another container or on another computer.
+tunnel = "127.0.0.1"
 
 # How many times a search looks ahead. More makes a bot stronger and slower.
 # The app prints how long every task waited and how long it was computed.

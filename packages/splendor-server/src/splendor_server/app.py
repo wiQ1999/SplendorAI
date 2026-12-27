@@ -132,11 +132,11 @@ def create_app(web_dir: Path = WEB_DIR, settings: Settings | None = None) -> Fas
         return join_photos(request.photos, request.players)
 
     def create_game(new_game: NewGame, request: HttpRequest) -> GameState:
-        with limit.new_game(visitor_of(request)):
+        with limit.new_game(visitor_of(request, settings.limits.tunnel)):
             return add(VirtualGame(new_game.seats, services))
 
     def create_table(new_table: NewTable, request: HttpRequest) -> GameState:
-        with limit.new_game(visitor_of(request)):
+        with limit.new_game(visitor_of(request, settings.limits.tunnel)):
             return add(PhysicalGame(new_table, services))
 
     def get_game(game_id: str) -> GameState:

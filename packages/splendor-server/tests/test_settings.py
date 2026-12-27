@@ -51,6 +51,7 @@ def test_number_of_workers_follows_the_processors(
         ("[queue]\nworkers = 'many'", "queue.workers"),
         ("[queue]\nabandoned_after = 1", "queue.abandoned_after"),
         ("[limits]\nminutes = 0", "limits.minutes"),
+        ("[limits]\ntunnel = 'tunnel'", "limits.tunnel"),
         ("[queue", "table declaration"),
     ],
 )

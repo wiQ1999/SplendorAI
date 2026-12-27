@@ -70,7 +70,7 @@ The reasons are in [the decision](decisions/20261223-computation-queue.md).
 
 The server keeps the most recently used games, so one visitor could push out the games of others. `visitors.py` therefore allows a number of new games within a period of time, both set in `splendor.toml`. A refused visitor learns when to come back, and games already started are not affected.
 
-Visitors are told apart by address, so people in one home network share the limit. Behind Cloudflare Tunnel the address comes from the `CF-Connecting-IP` header, which is believed only when the request comes from the same computer. Requests from this computer without the header are not limited.
+Visitors are told apart by address, so people in one home network share the limit. Behind Cloudflare Tunnel the address comes from the `CF-Connecting-IP` header, which is believed only from the same computer and from the address set as `tunnel` in `splendor.toml`. Requests from the same computer without the header are not limited.
 
 ## Photo reading
 

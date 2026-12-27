@@ -1,3 +1,4 @@
+from ipaddress import ip_address
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ from splendor_server.app import create_app
 from splendor_server.settings import GameLimits, Settings
 from splendor_server.visitors import VISITOR_HEADER, GameLimit, TooManyGamesError
 
+TUNNEL = "172.30.0.2"
 SEATS = [{"name": "A", "kind": "human"}, {"name": "B", "kind": "human"}]
 
 
@@ -58,7 +60,8 @@ def test_person_at_this_computer_is_not_limited() -> None:
 
 
 def new_app(folder: Path, address: str) -> TestClient:
-    settings = Settings(limits=GameLimits(new_games=2, minutes=10))
+    limits = GameLimits(new_games=2, minutes=10, tunnel=ip_address(TUNNEL))
+    settings = Settings(limits=limits)
     return TestClient(create_app(folder, settings), client=(address, 1234))
 
 
@@ -68,12 +71,11 @@ def status(client: TestClient, visitor: str | None = None) -> int:
     return response.status_code
 
 
-@pytest.mark.parametrize("proxy", ["127.0.0.1", "::1"])
+@pytest.mark.parametrize("proxy", ["127.0.0.1", "::1", TUNNEL])
 def test_visitors_of_the_tunnel_are_told_apart(tmp_path: Path, proxy: str) -> None:
     client = new_app(tmp_path, proxy)
     assert [status(client, "203.0.113.5") for _ in range(3)] == [201, 201, 429]
     assert status(client, "203.0.113.6") == 201
-    assert [status(client) for _ in range(4)] == [201] * 4
 
     # Addresses of one IPv6 network belong to one visitor.
     network = [status(client, f"2001:db8:1:2::{i}") for i in range(3)]
@@ -81,8 +83,16 @@ def test_visitors_of_the_tunnel_are_told_apart(tmp_path: Path, proxy: str) -> No
     assert status(client, "2001:db8:1:3::1") == 201
 
 
-def test_header_from_another_computer_is_ignored(tmp_path: Path) -> None:
-    client = new_app(tmp_path, "192.168.0.7")
+def test_only_this_computer_may_leave_visitors_unnamed(tmp_path: Path) -> None:
+    client = new_app(tmp_path, "127.0.0.1")
+    assert [status(client) for _ in range(4)] == [201] * 4
+    client = new_app(tmp_path, TUNNEL)
+    assert [status(client) for _ in range(3)] == [201, 201, 429]
+
+
+@pytest.mark.parametrize("address", ["192.168.0.7", "172.30.0.3"])
+def test_header_from_another_computer_is_ignored(tmp_path: Path, address: str) -> None:
+    client = new_app(tmp_path, address)
     assert [status(client, f"203.0.113.{i}") for i in range(3)] == [201, 201, 429]
 
 

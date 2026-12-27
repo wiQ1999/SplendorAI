@@ -3,7 +3,7 @@
 from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
-from ipaddress import IPv6Address, ip_address, ip_network
+from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from math import ceil
 from threading import Lock
 from time import monotonic
@@ -66,17 +66,18 @@ class GameLimit:
                 del self._created[visitor]
 
 
-def visitor_of(request: Request) -> str | None:
+def visitor_of(request: Request, tunnel: IPv4Address | IPv6Address) -> str | None:
     """The address of a visitor, or nothing for a person at this computer.
 
-    Cloudflare Tunnel runs on this computer and names the visitor in a header. From
-    other computers the header is ignored, because anybody could write it.
+    Cloudflare Tunnel names the visitor in a header. It is believed only from the
+    tunnel and this computer, because anybody else could write it too.
     """
     address = request.client.host if request.client else ""
-    if not _is_this_computer(address):
-        return _shared_part(address)
+    local = _is_this_computer(address)
     named = request.headers.get(VISITOR_HEADER)
-    return None if named is None else _shared_part(named)
+    if named is not None and (local or address == str(tunnel)):
+        return _shared_part(named)
+    return None if local else _shared_part(address)
 
 
 def _is_this_computer(address: str) -> bool:
